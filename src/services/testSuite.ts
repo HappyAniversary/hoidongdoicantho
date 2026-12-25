@@ -2,6 +2,8 @@ import { PENDING_CONFIRMATION_ITEMS, OFFICIAL_INDICATORS, CRITERIA_DEFINITIONS }
 import { createInitialSeedData } from '../data/seedData';
 import { CriterionScoreResult, DatabaseState, ScoringRunRecord, TestCaseResult } from '../types/schema';
 import { assertWritePermission } from './authService';
+import { buildAcademicYearOptions, confirmedNAConfigId, isValidAcademicYearPair } from './firebaseSync';
+import { buildStructuredReport } from './reportService';
 import { countCriterion22Deduplicated, runScoringEngine } from './scoringEngine';
 import { validateUnlock, validateWorkflowTransition } from './workflowService';
 
@@ -1043,6 +1045,180 @@ export function runAllAutomatedTests(): TestCaseResult[] {
         'Toàn bộ 10 bảng nghiệp vụ rỗng không gây NaN, không tự miễn điểm (giữ 100đ áp dụng)',
         'hasNaN=false, applicableMax=100, noData>=18',
         `hasNaN=${hasNaN}, applicableMax=${score.totalApplicableMaxPoints}, noData=${score.noDataCriteriaCount}`,
+        ok,
+        t0
+      )
+    );
+  }
+
+  // T32: Cô lập số liệu Đa năm học theo cặp năm học của học sinh (2025-2026 vs 2026-2027)
+  {
+    const t0 = performance.now();
+    const db = cloneDb(baseDb);
+    const ld1 = db.LIEN_DOI[0];
+    db.REN_LUYEN = [
+      {
+        renLuyenId: 'RL-2627',
+        lienDoiId: ld1.lienDoiId,
+        donViId: ld1.donViId,
+        schoolYear: '2026-2027',
+        kyBaoCao: 'CA_NAM',
+        tongDoiVienDangKyRLDV: 200,
+        soDoiVienHoanThanhRLDV: 190,
+        tongNhiDongDangKyDuBi: 100,
+        soNhiDongHoanThanhDuBi: 95,
+        soChauNgoanBacHoCapLD: 120,
+        soChauNgoanBacHoCapTP: 2,
+        soChuyenHieuDuocCap: 100,
+        soDoiVienTieuBieu: 10,
+        status: 'APPROVED',
+        recordStatus: 'ACTIVE',
+        createdBy: 't',
+        createdAt: '',
+        updatedBy: 't',
+        updatedAt: '',
+        version: 1,
+      },
+      {
+        renLuyenId: 'RL-2526',
+        lienDoiId: ld1.lienDoiId,
+        donViId: ld1.donViId,
+        schoolYear: '2025-2026',
+        kyBaoCao: 'CA_NAM',
+        tongDoiVienDangKyRLDV: 500,
+        soDoiVienHoanThanhRLDV: 480,
+        tongNhiDongDangKyDuBi: 300,
+        soNhiDongHoanThanhDuBi: 290,
+        soChauNgoanBacHoCapLD: 300,
+        soChauNgoanBacHoCapTP: 5,
+        soChuyenHieuDuocCap: 200,
+        soDoiVienTieuBieu: 20,
+        status: 'APPROVED',
+        recordStatus: 'ACTIVE',
+        createdBy: 't',
+        createdAt: '',
+        updatedBy: 't',
+        updatedAt: '',
+        version: 1,
+      },
+    ];
+
+    const score2627 = runScoringEngine(db, {
+      phamVi: 'LIEN_DOI',
+      lienDoiId: ld1.lienDoiId,
+      schoolYear: '2026-2027',
+      kyDanhGia: 'CA_NAM',
+      mode: 'OFFICIAL_LOCKED',
+      calculatedBy: 'test',
+    });
+    const score2526 = runScoringEngine(db, {
+      phamVi: 'LIEN_DOI',
+      lienDoiId: ld1.lienDoiId,
+      schoolYear: '2025-2026',
+      kyDanhGia: 'CA_NAM',
+      mode: 'OFFICIAL_LOCKED',
+      calculatedBy: 'test',
+    });
+    const report2627 = buildStructuredReport(db, {
+      reportType: 'TONG_KET_NAM',
+      phamVi: 'LIEN_DOI',
+      lienDoiId: ld1.lienDoiId,
+      schoolYear: '2026-2027',
+      generatedBy: 'test',
+    });
+    const c31Cur = getCriterion(score2627, '3.1');
+    const c31Old = getCriterion(score2526, '3.1');
+    const rlMetric = report2627.metrics.find((m) => m.code === 'RL-01');
+    const ok =
+      c31Cur.numerator === 190 &&
+      c31Cur.denominator === 200 &&
+      c31Old.numerator === 480 &&
+      c31Old.denominator === 500 &&
+      rlMetric?.value === 190 &&
+      rlMetric?.denominator === 200;
+    results.push(
+      makeTestResult(
+        'T32',
+        'Đa năm học',
+        'Tuyệt đối không cộng dồn dữ liệu giữa năm học 2025-2026 và 2026-2027 trong chấm điểm & báo cáo',
+        '26-27=190/200, 25-26=480/500, report=190/200',
+        `26-27=${c31Cur.numerator}/${c31Cur.denominator}, 25-26=${c31Old.numerator}/${c31Old.denominator}, report=${rlMetric?.value}/${rlMetric?.denominator}`,
+        ok,
+        t0
+      )
+    );
+  }
+
+  // T33: Tách cấu hình miễn trừ N/A theo từng cặp Năm học (confirmedNA_${schoolYear})
+  {
+    const t0 = performance.now();
+    const db = cloneDb(baseDb);
+    db.schoolYear = '2026-2027';
+    db.confirmedNA = {
+      '5.2': {
+        confirmed: true,
+        reason: 'Không phát sinh kiến nghị năm 2026-2027',
+        confirmedBy: 'admin',
+        confirmedAt: new Date().toISOString(),
+      },
+    };
+    db.confirmedNAByYear = {
+      '2026-2027': db.confirmedNA,
+      '2025-2026': {},
+    };
+    const score2627 = runScoringEngine(db, {
+      phamVi: 'THANH_PHO',
+      schoolYear: '2026-2027',
+      kyDanhGia: 'CA_NAM',
+      mode: 'DRY_RUN',
+      calculatedBy: 'test',
+    });
+    const score2526 = runScoringEngine(db, {
+      phamVi: 'THANH_PHO',
+      schoolYear: '2025-2026',
+      kyDanhGia: 'CA_NAM',
+      mode: 'DRY_RUN',
+      calculatedBy: 'test',
+    });
+    const ok =
+      confirmedNAConfigId('2026-2027') === 'confirmedNA_2026-2027' &&
+      confirmedNAConfigId('2025-2026') === 'confirmedNA_2025-2026' &&
+      score2627.excludedCriteriaCount === 1 &&
+      score2526.excludedCriteriaCount === 0 &&
+      score2526.totalApplicableMaxPoints === 100;
+    results.push(
+      makeTestResult(
+        'T33',
+        'Đa năm học N/A',
+        'Miễn trừ N/A tách biệt theo config/confirmedNA_${schoolYear}, không rò rỉ sang năm học khác',
+        'cfgId=confirmedNA_2026-2027, excl2627=1, excl2526=0',
+        `cfgId=${confirmedNAConfigId('2026-2027')}, excl2627=${score2627.excludedCriteriaCount}, excl2526=${score2526.excludedCriteriaCount}`,
+        ok,
+        t0
+      )
+    );
+  }
+
+  // T34: Định dạng cặp Năm học của học sinh (YYYY-YYYY liên tiếp)
+  {
+    const t0 = performance.now();
+    const validPairs = ['2024-2025', '2025-2026', '2026-2027', '2027-2028'].every((y) =>
+      isValidAcademicYearPair(y)
+    );
+    const invalidPairs = ['2026', '2025-2027', '2026-2026', '2027-2026', '2025/2026'].every(
+      (y) => !isValidAcademicYearPair(y)
+    );
+    const opts = buildAcademicYearOptions('2026-2027');
+    const hasExpected =
+      opts[0] === '2026-2027' && opts.includes('2025-2026') && opts.includes('2024-2025');
+    const ok = validPairs && invalidPairs && hasExpected;
+    results.push(
+      makeTestResult(
+        'T34',
+        'Cặp Năm học',
+        'Chỉ chấp nhận cặp năm học học sinh liên tiếp (2025-2026, 2026-2027) và từ chối năm đơn/sai cặp',
+        'validPairs=true, invalidRejected=true, list=[2026-2027, 2025-2026, ...]',
+        `validPairs=${validPairs}, invalidRejected=${invalidPairs}, top2=${opts.slice(0, 2).join(',')}`,
         ok,
         t0
       )

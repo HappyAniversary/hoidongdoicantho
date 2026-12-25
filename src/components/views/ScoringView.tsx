@@ -2,19 +2,21 @@ import React, { useMemo, useState } from 'react';
 import { Calculator, Lock, Download, ShieldCheck, AlertCircle, SearchCheck, Info } from 'lucide-react';
 import { CriterionScoreResult, DatabaseState, ScoringRunRecord, UserAccount } from '../../types/schema';
 import { canConfirmNA, canLockOrUnlock } from '../../services/authService';
-import { runScoringEngine } from '../../services/scoringEngine';
+import { matchesRecordSchoolYear, runScoringEngine } from '../../services/scoringEngine';
 import { exportScoringToExcel } from '../../services/exportService';
 import { KpiMetric, Modal } from '../SharedUI';
 
 export function ScoringView({
   db,
   user,
+  readOnly = false,
   onSaveScoringRun,
   onToggleNA,
   onNotify,
 }: {
   db: DatabaseState;
   user: UserAccount;
+  readOnly?: boolean;
   onSaveScoringRun: (run: ScoringRunRecord) => void;
   onToggleNA: (code: string, confirmed: boolean, reason: string) => void;
   onNotify: (type: 'success' | 'error' | 'info', message: string) => void;
@@ -69,6 +71,11 @@ export function ScoringView({
       .sort((a, b) => b.finalScore100 - a.finalScore100);
   }, [db, user.email]);
 
+  const yearHistory = useMemo(
+    () => db.CHAM_DIEM.filter((h) => matchesRecordSchoolYear(h.schoolYear, db.schoolYear)),
+    [db.CHAM_DIEM, db.schoolYear]
+  );
+
   const excludedPts = score.excludedMaxPoints ?? Math.round((100 - score.totalApplicableMaxPoints) * 100) / 100;
   const zeroExecCount = score.zeroExecutionCount ?? 0;
 
@@ -89,37 +96,41 @@ export function ScoringView({
           >
             <Download className="w-3.5 h-3.5" /> Xuất Excel
           </button>
-          <button
-            onClick={() => {
-              onSaveScoringRun({ ...score, mode: 'DRY_RUN', note: 'Lưu phiên tính thử để đối chiếu.' });
-              onNotify('success', `Đã lưu lịch sử tính thử (${score.finalScore100.toFixed(1)} điểm).`);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer whitespace-nowrap"
-          >
-            <Calculator className="w-3.5 h-3.5" /> Lưu tính thử
-          </button>
-          <button
-            onClick={() => {
-              if (!canLockOrUnlock(user)) {
-                onNotify('error', 'Chỉ CITY_ADMIN hoặc SUPER_ADMIN mới được khóa kết quả chấm điểm chính thức.');
-                return;
-              }
-              const lockedRun = runScoringEngine(db, {
-                phamVi,
-                donViId: phamVi === 'XA_PHUONG' ? selectedDonViId : undefined,
-                lienDoiId: phamVi === 'LIEN_DOI' ? selectedLienDoiId : undefined,
-                kyDanhGia: 'TONG_KET_NAM',
-                mode: 'OFFICIAL_LOCKED',
-                calculatedBy: user.email,
-                note: 'Khóa kết quả chấm điểm chính thức (chỉ tính bản ghi APPROVED/LOCKED).',
-              });
-              onSaveScoringRun(lockedRun);
-              onNotify('success', `Đã khóa bảng điểm ${lockedRun.chamDiemId} (${lockedRun.finalScore100.toFixed(1)} điểm).`);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer whitespace-nowrap"
-          >
-            <Lock className="w-3.5 h-3.5" /> Khóa kết quả
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                onClick={() => {
+                  onSaveScoringRun({ ...score, mode: 'DRY_RUN', note: 'Lưu phiên tính thử để đối chiếu.' });
+                  onNotify('success', `Đã lưu lịch sử tính thử (${score.finalScore100.toFixed(1)} điểm).`);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Calculator className="w-3.5 h-3.5" /> Lưu tính thử
+              </button>
+              <button
+                onClick={() => {
+                  if (!canLockOrUnlock(user)) {
+                    onNotify('error', 'Chỉ CITY_ADMIN hoặc SUPER_ADMIN mới được khóa kết quả chấm điểm chính thức.');
+                    return;
+                  }
+                  const lockedRun = runScoringEngine(db, {
+                    phamVi,
+                    donViId: phamVi === 'XA_PHUONG' ? selectedDonViId : undefined,
+                    lienDoiId: phamVi === 'LIEN_DOI' ? selectedLienDoiId : undefined,
+                    kyDanhGia: 'TONG_KET_NAM',
+                    mode: 'OFFICIAL_LOCKED',
+                    calculatedBy: user.email,
+                    note: 'Khóa kết quả chấm điểm chính thức (chỉ tính bản ghi APPROVED/LOCKED).',
+                  });
+                  onSaveScoringRun(lockedRun);
+                  onNotify('success', `Đã khóa bảng điểm ${lockedRun.chamDiemId} (${lockedRun.finalScore100.toFixed(1)} điểm).`);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Lock className="w-3.5 h-3.5" /> Khóa kết quả
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -241,7 +252,7 @@ export function ScoringView({
         {[
           { id: 'matrix', label: 'Bảng điểm 08 chỉ số (1.1 – 8.3)' },
           { id: 'ranking', label: 'Thống kê xã/phường (đã phê duyệt)' },
-          { id: 'history', label: `Lịch sử tính điểm (${db.CHAM_DIEM.length})` },
+          { id: 'history', label: `Lịch sử tính điểm (${yearHistory.length})` },
         ].map((t) => (
           <button
             key={t.id}
@@ -349,7 +360,7 @@ export function ScoringView({
                               >
                                 <SearchCheck className="w-3.5 h-3.5" /> Giải thích
                               </button>
-                              {canConfirmNA(user) && (
+                              {!readOnly && canConfirmNA(user) && (
                                 <button
                                   onClick={() => {
                                     if (isNA) {
@@ -422,9 +433,9 @@ export function ScoringView({
 
       {activeTab === 'history' && (
         <div className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden">
-          {db.CHAM_DIEM.length === 0 ? (
+          {yearHistory.length === 0 ? (
             <div className="p-10 text-center text-xs text-[#52667A]">
-              Chưa có phiên tính điểm nào được lưu. Nhấn <strong>Lưu tính thử</strong> hoặc <strong>Khóa kết quả</strong> để ghi nhận lịch sử.
+              Chưa có phiên tính điểm nào được lưu cho năm học {db.schoolYear}.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -439,7 +450,7 @@ export function ScoringView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EAF0F7]">
-                  {db.CHAM_DIEM.map((h) => (
+                  {yearHistory.map((h) => (
                     <tr key={h.chamDiemId}>
                       <td className="px-4 py-3 font-mono text-xs text-[#123B64]">{h.chamDiemId}</td>
                       <td className="px-4 py-3 text-xs">

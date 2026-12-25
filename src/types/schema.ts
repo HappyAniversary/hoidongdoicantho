@@ -535,6 +535,10 @@ export interface DatabaseState {
   AUDIT_LOG: AuditLogEntry[];
   VAN_BAN?: VanBanRecord[];
   confirmedNA: Record<string, { confirmed: boolean; reason: string; confirmedBy: string; confirmedAt: string }>;
+  confirmedNAByYear?: Record<
+    string,
+    Record<string, { confirmed: boolean; reason: string; confirmedBy: string; confirmedAt: string }>
+  >;
   activeUserId: string;
   schoolYear: string;
   isDemoData: boolean;

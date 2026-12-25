@@ -1,5 +1,6 @@
 import { DatabaseState, DonVi, LienDoi } from '../types/schema';
 import { createInitialSeedData } from './seedData';
+import { OWNER_SUPER_ADMIN_EMAIL } from '../services/authService';
 import { ensureCityAdminAccounts, ensureSchoolAccounts, ensureWardAccounts } from '../services/schoolAccounts';
 
 export const OFFICIAL_WARD_TARGET = 103;
@@ -359,10 +360,10 @@ export function createOfficialDirectoryDatabaseState(): DatabaseState {
   const nkWard = donVis.find((d) => d.tenDonVi === 'Phường Ninh Kiều') || donVis[1];
   const taWard = donVis.find((d) => d.tenDonVi === 'Phường Tân An') || donVis[2];
 
-  const hasOwner = base.USERS.some((u) => u.email.trim().toLowerCase() === 'phu.tanan59@gmail.com');
+  const hasOwner = base.USERS.some((u) => u.email.trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL);
   const ownerUser = {
     userId: 'USR-OWNER',
-    email: 'phu.tanan59@gmail.com',
+    email: OWNER_SUPER_ADMIN_EMAIL,
     fullName: 'Chủ sở hữu hệ thống (Phú Tân An)',
     position: 'Quản trị viên cấp cao (Chủ sở hữu)',
     roles: ['SUPER_ADMIN' as const],

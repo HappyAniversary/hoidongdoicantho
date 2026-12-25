@@ -24,6 +24,7 @@ import {
   VanBanUrgency,
 } from '../../types/schema';
 import { canReadAllCity, isCityLevel } from '../../services/authService';
+import { matchesRecordSchoolYear } from '../../services/scoringEngine';
 import { downloadTextFile } from '../../services/exportService';
 import { Modal } from '../SharedUI';
 
@@ -65,6 +66,7 @@ function isPastDue(hanXuLy?: string): boolean {
 export function VanBanView({
   db,
   user,
+  readOnly = false,
   cloudMode = 'LOCAL',
   onSendDispatch,
   onSaveReceipt,
@@ -74,6 +76,7 @@ export function VanBanView({
 }: {
   db: DatabaseState;
   user: UserAccount;
+  readOnly?: boolean;
   cloudMode?: 'CLOUD' | 'LOCAL';
   onSendDispatch: (vb: VanBanRecord) => void;
   onSaveReceipt: (vanBanId: string, receipt: VanBanReceipt) => void;
@@ -132,7 +135,9 @@ export function VanBanView({
   const primaryWardName = donViMap.get(primaryWardId)?.tenDonVi || 'Xã/Phường';
 
   const allDispatches = useMemo<VanBanRecord[]>(() => {
-    const list = (db.VAN_BAN || []).filter((v) => v.recordStatus === 'ACTIVE');
+    const list = (db.VAN_BAN || []).filter(
+      (v) => v.recordStatus === 'ACTIVE' && matchesRecordSchoolYear(v.schoolYear, db.schoolYear)
+    );
     if (cityReader) return list;
     if (isDistrict) {
       return list.filter(
@@ -363,7 +368,7 @@ export function VanBanView({
     );
   }
 
-  const canSend = cityAdmin || isDistrict;
+  const canSend = !readOnly && (cityAdmin || isDistrict);
   const filteredPickerWards = wards.filter((w) =>
     !wardPickerSearch.trim()
       ? true
@@ -605,7 +610,7 @@ export function VanBanView({
                         >
                           <Eye className="w-3.5 h-3.5" /> Chi tiết
                         </button>
-                        {(cityAdmin || (isDistrict && myWardIds.includes(vb.senderDonViId))) && (
+                        {!readOnly && (cityAdmin || (isDistrict && myWardIds.includes(vb.senderDonViId))) && (
                           <button
                             onClick={() => onArchiveDispatch(vb.vanBanId)}
                             title="Lưu trữ văn bản"
@@ -864,8 +869,9 @@ export function VanBanView({
             </div>
 
             {/* Action panel for recipient */}
-            {((cityAdmin && liveDetail.direction === 'WARD_TO_CITY') ||
-              (isDistrict && liveDetail.direction === 'CITY_TO_WARD')) && (
+            {!readOnly &&
+              ((cityAdmin && liveDetail.direction === 'WARD_TO_CITY') ||
+                (isDistrict && liveDetail.direction === 'CITY_TO_WARD')) && (
               <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg p-3.5 space-y-2.5">
                 <div className="font-semibold text-[#92400E]">
                   Xác nhận tiếp nhận &amp; phản hồi ({cityAdmin ? 'Hội đồng Đội TP Cần Thơ' : primaryWardName})

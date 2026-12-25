@@ -130,6 +130,7 @@ function parseMatrixRows(matrix: unknown[][]): ParsedDirectoryRow[] {
 export function UnitDirectoryPanel({
   db,
   user,
+  readOnly = false,
   onSaveDonVi,
   onSaveLienDoi,
   onApproveUnit,
@@ -138,6 +139,7 @@ export function UnitDirectoryPanel({
 }: {
   db: DatabaseState;
   user: UserAccount;
+  readOnly?: boolean;
   onSaveDonVi: (dv: Partial<DonVi> & { tenDonVi: string; loaiDonVi: 'PHUONG' | 'XA' }, isSelfDeclared: boolean) => void;
   onSaveLienDoi: (ld: Partial<LienDoi> & { tenLienDoi: string; tenTruong: string; donViId: string; capHoc: 'TIEU_HOC' | 'THCS' | 'LIEN_CAP' }, isSelfDeclared: boolean) => void;
   onApproveUnit: (kind: 'DON_VI' | 'LIEN_DOI', id: string) => void;
@@ -441,7 +443,7 @@ export function UnitDirectoryPanel({
           >
             <Download className="w-3.5 h-3.5" /> Xuất danh mục
           </button>
-          {isCity && (
+          {!readOnly && isCity && (
             <button
               type="button"
               onClick={() => {
@@ -454,7 +456,7 @@ export function UnitDirectoryPanel({
               <Upload className="w-3.5 h-3.5" /> Nhập Excel/CSV (103/239)
             </button>
           )}
-          {!isAuditorOnly && (
+          {!readOnly && !isAuditorOnly && (
             <button
               type="button"
               onClick={() => openCreate('LIEN_DOI')}
@@ -778,7 +780,7 @@ export function UnitDirectoryPanel({
               <span>
                 Đơn vị phát sinh tự khai sẽ ở trạng thái chờ duyệt (chưa cộng vào mẫu số 1.1) cho tới khi Hội đồng Đội TP xác nhận kích hoạt.
               </span>
-              {!isAuditorOnly && (
+              {!readOnly && !isAuditorOnly && (
                 <div className="flex gap-2 shrink-0">
                   <button
                     type="button"
@@ -822,7 +824,7 @@ export function UnitDirectoryPanel({
                         <td className="px-4 py-2.5 font-medium text-[#12263A]">{dv.tenDonVi}</td>
                         <td className="px-4 py-2.5 text-[#52667A]">{dv.ghiChu?.replace(PENDING_TAG, '').trim() || 'Chờ xác nhận TP'}</td>
                         <td className="px-4 py-2.5 text-right">
-                          {isCity ? (
+                          {!readOnly && isCity ? (
                             <button
                               type="button"
                               onClick={() => onApproveUnit('DON_VI', dv.donViId)}
@@ -831,7 +833,7 @@ export function UnitDirectoryPanel({
                               <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt kích hoạt
                             </button>
                           ) : (
-                            <span className="text-[#B45309]">Chờ TP duyệt</span>
+                            <span className="text-[#B45309]">{readOnly ? 'Chỉ xem' : 'Chờ TP duyệt'}</span>
                           )}
                         </td>
                       </tr>
@@ -846,7 +848,7 @@ export function UnitDirectoryPanel({
                           {l.giaoVienTPT ? ` · TPT: ${l.giaoVienTPT}` : ''}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          {isCity ? (
+                          {!readOnly && isCity ? (
                             <button
                               type="button"
                               onClick={() => onApproveUnit('LIEN_DOI', l.lienDoiId)}
@@ -855,7 +857,7 @@ export function UnitDirectoryPanel({
                               <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt kích hoạt
                             </button>
                           ) : (
-                            <span className="text-[#B45309]">Chờ TP duyệt</span>
+                            <span className="text-[#B45309]">{readOnly ? 'Chỉ xem' : 'Chờ TP duyệt'}</span>
                           )}
                         </td>
                       </tr>

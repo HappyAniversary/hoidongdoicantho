@@ -23,7 +23,7 @@ import {
   canWriteLienDoi,
   filterByScope,
 } from '../../services/authService';
-import { countCriterion22Deduplicated } from '../../services/scoringEngine';
+import { countCriterion22Deduplicated, matchesRecordSchoolYear } from '../../services/scoringEngine';
 import { exportCsv } from '../../services/exportService';
 import { Modal, WorkflowStatusText } from '../SharedUI';
 
@@ -106,6 +106,7 @@ export function DataModulesView({
   moduleKey,
   db,
   user,
+  readOnly = false,
   onSaveRecord,
   onTransitionStatus,
   onUnlockRecord,
@@ -114,6 +115,7 @@ export function DataModulesView({
   moduleKey: DataModuleKey;
   db: DatabaseState;
   user: UserAccount;
+  readOnly?: boolean;
   onSaveRecord: (tableName: string, record: Record<string, unknown>, mode: 'DRAFT' | 'SUBMITTED') => void;
   onTransitionStatus: (tableName: string, idField: string, recordId: string, donViId: string, target: WorkflowStatus, note?: string) => void;
   onUnlockRecord: (tableName: string, idField: string, recordId: string, reason: string) => void;
@@ -159,15 +161,20 @@ export function DataModulesView({
   );
 
   const playgroundDedupStats = useMemo(() => {
-    const validSC = new Set(db.SAN_CHOI_TW.filter((s) => s.recordStatus === 'ACTIVE').map((s) => s.sanChoiId));
+    const validSC = new Set(
+      db.SAN_CHOI_TW.filter(
+        (s) => s.recordStatus === 'ACTIVE' && matchesRecordSchoolYear(s.schoolYear, db.schoolYear)
+      ).map((s) => s.sanChoiId)
+    );
     const validLD = new Set(db.LIEN_DOI.filter((l) => l.recordStatus === 'ACTIVE').map((l) => l.lienDoiId));
     return countCriterion22Deduplicated(
       db.THAM_GIA_SAN_CHOI,
       validSC,
       validLD,
-      new Set(['APPROVED', 'LOCKED', 'SUBMITTED', 'UNDER_REVIEW'])
+      new Set(['APPROVED', 'LOCKED', 'SUBMITTED', 'UNDER_REVIEW']),
+      db.schoolYear
     );
-  }, [db.THAM_GIA_SAN_CHOI, db.SAN_CHOI_TW, db.LIEN_DOI]);
+  }, [db.THAM_GIA_SAN_CHOI, db.SAN_CHOI_TW, db.LIEN_DOI, db.schoolYear]);
 
   // Helper to resolve current table & primary key
   const activeTableInfo = useMemo((): {
@@ -193,18 +200,24 @@ export function DataModulesView({
       };
     }
     if (moduleKey === 'quyen-bao-ve' && subTab === 'secondary') {
+      const yearRows = db.BAO_VE_TRE_EM.filter((r) =>
+        matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
+      );
       return {
         table: 'BAO_VE_TRE_EM',
         idField: 'baoVeTEId',
-        rows: filterByScope(user, db.BAO_VE_TRE_EM, ldToDonViMap) as unknown as Array<Record<string, unknown>>,
+        rows: filterByScope(user, yearRows, ldToDonViMap) as unknown as Array<Record<string, unknown>>,
         hasWorkflow: true,
       };
     }
     if (moduleKey === 'san-choi' && subTab === 'secondary') {
+      const yearSanChoi = db.SAN_CHOI_TW.filter((s) =>
+        matchesRecordSchoolYear(s.schoolYear, db.schoolYear)
+      );
       return {
         table: 'SAN_CHOI_TW',
         idField: 'sanChoiId',
-        rows: db.SAN_CHOI_TW as unknown as Array<Record<string, unknown>>,
+        rows: yearSanChoi as unknown as Array<Record<string, unknown>>,
         hasWorkflow: false,
       };
     }
@@ -220,7 +233,9 @@ export function DataModulesView({
       'doi-moi': { table: 'DOI_MOI', idField: 'doiMoiId' },
     };
     const info = mapping[moduleKey];
-    const raw = (db[info.table] as unknown as Array<Record<string, unknown>>) || [];
+    const raw = ((db[info.table] as unknown as Array<Record<string, unknown>>) || []).filter((r) =>
+      matchesRecordSchoolYear(r.schoolYear as string | undefined, db.schoolYear)
+    );
     return {
       table: info.table,
       idField: info.idField,
@@ -562,9 +577,10 @@ export function DataModulesView({
           >
             <Download className="w-3.5 h-3.5" /> Xuất CSV
           </button>
-          {(['DON_VI', 'SAN_CHOI_TW', 'LIEN_DOI'].includes(activeTableInfo.table)
-            ? user.roles.some((r) => ['SUPER_ADMIN', 'CITY_ADMIN'].includes(r))
-            : writableLienDois.length > 0) && (
+          {!readOnly &&
+            (['DON_VI', 'SAN_CHOI_TW', 'LIEN_DOI'].includes(activeTableInfo.table)
+              ? user.roles.some((r) => ['SUPER_ADMIN', 'CITY_ADMIN'].includes(r))
+              : writableLienDois.length > 0) && (
             <button
               onClick={openNewForm}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -707,11 +723,12 @@ export function DataModulesView({
                 const dvId = String(row.donViId || ldToDonViMap[String(row.lienDoiId || '')] || '');
                 const st = (row.status as WorkflowStatus) || 'DRAFT';
                 const canEdit =
+                  !readOnly &&
                   activeTableInfo.hasWorkflow &&
                   st !== 'LOCKED' &&
                   canWriteLienDoi(user, String(row.lienDoiId || ''), dvId);
-                const canReview = activeTableInfo.hasWorkflow && canReviewOrApprove(user, dvId);
-                const canLock = activeTableInfo.hasWorkflow && canLockOrUnlock(user);
+                const canReview = !readOnly && activeTableInfo.hasWorkflow && canReviewOrApprove(user, dvId);
+                const canLock = !readOnly && activeTableInfo.hasWorkflow && canLockOrUnlock(user);
 
                 return (
                   <tr key={rowId} className="hover:bg-[#F8FBFF]">
@@ -1085,7 +1102,7 @@ function renderFormFields(
             <div>
               <label className="block text-xs font-medium text-[#52667A] mb-1">Sân chơi Trung ương</label>
               <select value={String(state.sanChoiId)} onChange={(e) => set('sanChoiId', e.target.value)} className={inputCls}>
-                {db.SAN_CHOI_TW.map((sc) => (
+                {db.SAN_CHOI_TW.filter((sc) => matchesRecordSchoolYear(sc.schoolYear, db.schoolYear)).map((sc) => (
                   <option key={sc.sanChoiId} value={sc.sanChoiId}>{sc.tenSanChoi}</option>
                 ))}
               </select>

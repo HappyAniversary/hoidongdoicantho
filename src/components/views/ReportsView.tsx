@@ -16,6 +16,7 @@ import {
   formatReportSectionsToText,
   StructuredReportData,
 } from '../../services/reportService';
+import { matchesRecordSchoolYear } from '../../services/scoringEngine';
 import {
   exportStructuredReportToDocx,
   exportStructuredReportToXlsx,
@@ -25,6 +26,7 @@ import { WorkflowStatusText } from '../SharedUI';
 interface ReportsViewProps {
   db: DatabaseState;
   user: UserAccount;
+  readOnly?: boolean;
   onSaveReport: (
     reportType: ReportTypeCode,
     title: string,
@@ -264,6 +266,7 @@ function ChildComparisonChart({ report }: { report: StructuredReportData }) {
 export function ReportsView({
   db,
   user,
+  readOnly = false,
   onSaveReport,
   onNotify,
   initialType,
@@ -455,6 +458,11 @@ export function ReportsView({
     [activeLienDois]
   );
 
+  const yearReports = useMemo(
+    () => db.BAO_CAO.filter((bc) => matchesRecordSchoolYear(bc.schoolYear, db.schoolYear)),
+    [db.BAO_CAO, db.schoolYear]
+  );
+
   return (
     <div className="space-y-5">
       {/* Toolbar */}
@@ -493,12 +501,14 @@ export function ReportsView({
           >
             <Printer className="w-4 h-4" /> In / PDF
           </button>
-          <button
-            onClick={handleSaveCurrentReport}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
-          >
-            <Save className="w-4 h-4" /> Lưu báo cáo
-          </button>
+          {!readOnly && (
+            <button
+              onClick={handleSaveCurrentReport}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+            >
+              <Save className="w-4 h-4" /> Lưu báo cáo
+            </button>
+          )}
         </div>
       </div>
 
@@ -936,15 +946,15 @@ export function ReportsView({
       {/* Saved Reports List */}
       <div className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden no-print">
         <div className="px-5 py-3.5 border-b border-[#DCE5F0] text-sm font-semibold text-[#123B64]">
-          Báo cáo đã lưu ({db.BAO_CAO.length})
+          Báo cáo đã lưu năm học {db.schoolYear} ({yearReports.length})
         </div>
-        {db.BAO_CAO.length === 0 ? (
+        {yearReports.length === 0 ? (
           <div className="px-5 py-6 text-xs text-[#647B92] text-center">
-            Chưa có báo cáo nào được lưu.
+            Chưa có báo cáo nào được lưu trong năm học {db.schoolYear}.
           </div>
         ) : (
           <div className="divide-y divide-[#EAF0F7]">
-            {db.BAO_CAO.map((bc) => {
+            {yearReports.map((bc) => {
               const scopeName =
                 bc.phamVi === 'THANH_PHO'
                   ? 'Toàn thành phố'

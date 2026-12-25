@@ -228,11 +228,11 @@ export function AppsScriptHubView({
               onClick={() => {
                 const res = runAllAutomatedTests();
                 setTestResults(res);
-                onNotify('success', `Đã chạy lại 13 bài kiểm thử: ${res.filter((x) => x.passed).length}/${res.length} đạt.`);
+                onNotify('success', `Đã chạy lại ${res.length} bài kiểm thử: ${res.filter((x) => x.passed).length}/${res.length} đạt.`);
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#24966B] hover:bg-[#1E7E5A] rounded-lg cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5" /> Chạy lại toàn bộ 13 test
+              <Play className="w-3.5 h-3.5" /> Chạy lại toàn bộ {testResults.length} test
             </button>
           </div>
           <div className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden">

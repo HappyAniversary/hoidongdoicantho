@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { UserPlus, Download, Upload, RotateCcw, Shield, Pencil, Trash2, KeyRound, Search, Users, CloudUpload, RefreshCw } from 'lucide-react';
+import { UserPlus, Download, Upload, RotateCcw, Shield, Pencil, Trash2, KeyRound, Search, Users, CloudUpload, RefreshCw, AlertTriangle } from 'lucide-react';
 import { ROLE_LABELS } from '../../data/criteriaConfig';
 import { DatabaseState, RoleCode, UserAccount } from '../../types/schema';
 import {
@@ -11,9 +11,16 @@ import {
   canRestoreBackup,
   isAdminRoles,
 } from '../../services/authService';
+import { BUSINESS_TABLES, isValidAcademicYearPair } from '../../services/firebaseSync';
 import { DEFAULT_SCHOOL_PASSWORD, isWardAccount, normalizeUsername } from '../../services/schoolAccounts';
 import { downloadTextFile } from '../../services/exportService';
 import { Modal } from '../SharedUI';
+
+const IS_PRODUCTION_ENV = Boolean(
+  (import.meta as unknown as { env?: { PROD?: boolean; VITE_APP_ENV?: string } }).env?.PROD ||
+    (import.meta as unknown as { env?: { PROD?: boolean; VITE_APP_ENV?: string } }).env?.VITE_APP_ENV ===
+      'production'
+);
 
 export function AdminSystemView({
   tab,
@@ -54,8 +61,8 @@ export function AdminSystemView({
   onProvisionSchoolAccounts: () => void;
   onProvisionWardAccounts?: () => void;
   onResetPassword: (userId: string, newPassword: string) => void;
-  onRestoreJson: (jsonText: string) => void;
-  onResetDemo: () => void;
+  onRestoreJson: (jsonText: string, options?: { syncToCloud?: boolean }) => void;
+  onResetDemo?: () => void;
   onNotify: (type: 'success' | 'error' | 'info', message: string) => void;
 }) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -74,6 +81,19 @@ export function AdminSystemView({
   const [userFilter, setUserFilter] = useState<'ALL' | 'STAFF' | 'WARD' | 'SCHOOL'>('ALL');
   const [userPage, setUserPage] = useState(1);
   const [auditFilter, setAuditFilter] = useState('');
+  const [restorePreview, setRestorePreview] = useState<{
+    fileName: string;
+    rawJson: string;
+    schoolYear: string;
+    donViCount: number;
+    lienDoiCount: number;
+    usersCount: number;
+    businessRecordsCount: number;
+    reportsCount: number;
+    scoringRunsCount: number;
+  } | null>(null);
+  const [restoreSyncCloud, setRestoreSyncCloud] = useState<boolean>(cloudMode === 'CLOUD');
+  const [restoreConfirmText, setRestoreConfirmText] = useState('');
 
   const donViMap = useMemo(() => {
     const m = new Map<string, string>();
@@ -795,21 +815,77 @@ export function AdminSystemView({
   }
 
   // tab === 'backup'
+  function handleSelectRestoreFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!canRestoreBackup(user)) {
+      onNotify('error', 'Chỉ Quản trị hệ thống (SUPER_ADMIN) mới được phục hồi dữ liệu.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawJson = String(reader.result || '');
+      try {
+        const parsed = JSON.parse(rawJson) as Partial<DatabaseState>;
+        if (!Array.isArray(parsed.DON_VI) || !Array.isArray(parsed.LIEN_DOI) || !Array.isArray(parsed.USERS)) {
+          throw new Error('Thiếu bảng danh mục bắt buộc (DON_VI, LIEN_DOI hoặc USERS).');
+        }
+        const businessRecordsCount = BUSINESS_TABLES.reduce((sum, tbl) => {
+          const arr = parsed[tbl as keyof DatabaseState];
+          return sum + (Array.isArray(arr) ? arr.length : 0);
+        }, 0);
+        const sy =
+          parsed.schoolYear && isValidAcademicYearPair(parsed.schoolYear)
+            ? parsed.schoolYear.trim()
+            : db.schoolYear;
+        setRestorePreview({
+          fileName: file.name,
+          rawJson,
+          schoolYear: sy,
+          donViCount: parsed.DON_VI.length,
+          lienDoiCount: parsed.LIEN_DOI.length,
+          usersCount: parsed.USERS.length,
+          businessRecordsCount,
+          reportsCount: Array.isArray(parsed.BAO_CAO) ? parsed.BAO_CAO.length : 0,
+          scoringRunsCount: Array.isArray(parsed.CHAM_DIEM) ? parsed.CHAM_DIEM.length : 0,
+        });
+        setRestoreSyncCloud(cloudMode === 'CLOUD');
+        setRestoreConfirmText('');
+      } catch (err) {
+        onNotify(
+          'error',
+          `Tệp JSON sao lưu không hợp lệ: ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    };
+    reader.readAsText(file);
+  }
+
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-[#123B64]">20. Sao lưu & phục hồi dữ liệu</h2>
+        <h2 className="text-xl font-bold text-[#123B64]">20. Sao lưu &amp; phục hồi dữ liệu</h2>
         <p className="text-xs text-[#52667A] mt-1">
-          Trên bản triển khai Google Apps Script, hệ thống sao lưu toàn bộ Google Spreadsheet sang thư mục Google Drive riêng tư. Ở bản xem trước trình duyệt, bạn có thể xuất/nhập bản sao lưu JSON toàn bộ 18 bảng.
+          Xuất bản sao lưu JSON toàn bộ hệ thống (danh mục 103 xã/phường, 239 Liên đội, 10 bảng nghiệp vụ, cấu hình N/A theo năm học và nhật ký kiểm toán) hoặc phục hồi có xác nhận kèm đồng bộ trực tiếp lên Cloud Firestore.
         </p>
       </div>
+
+      {cloudProgress && (
+        <div className="text-xs font-medium text-[#1976D2] bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex items-center gap-2">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+          <span>{cloudProgress}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 space-y-3">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
             <Download className="w-4 h-4 text-[#1976D2]" /> Sao lưu toàn bộ JSON
           </div>
-          <p className="text-xs text-[#52667A]">Xuất snapshot 18 bảng kèm cấu hình N/A và nhật ký kiểm toán.</p>
+          <p className="text-xs text-[#52667A]">
+            Xuất snapshot dữ liệu năm học <strong className="font-mono">{db.schoolYear}</strong> kèm cấu hình miễn trừ N/A và nhật ký kiểm toán.
+          </p>
           <button
             onClick={() => {
               if (!canManageBackup(user)) {
@@ -817,7 +893,11 @@ export function AdminSystemView({
                 return;
               }
               const stamp = new Date().toISOString().slice(0, 10);
-              downloadTextFile(`Backup_CanThoDoiTNTP_${stamp}.json`, JSON.stringify(db, null, 2), 'application/json');
+              downloadTextFile(
+                `Backup_CanThoDoiTNTP_${db.schoolYear}_${stamp}.json`,
+                JSON.stringify(db, null, 2),
+                'application/json'
+              );
               onNotify('success', 'Đã tải xuống bản sao lưu JSON thành công.');
             }}
             className="w-full px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
@@ -830,43 +910,63 @@ export function AdminSystemView({
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
             <Upload className="w-4 h-4 text-[#24966B]" /> Phục hồi từ tệp JSON
           </div>
-          <p className="text-xs text-[#52667A]">Chỉ tài khoản SUPER_ADMIN được phép phục hồi ghi đè cơ sở dữ liệu.</p>
-          <label className={`block w-full text-center px-4 py-2 text-xs font-medium rounded-lg border border-[#DCE5F0] ${canRestoreBackup(user) ? 'bg-[#EAF3FC] text-[#123B64] cursor-pointer hover:bg-[#D6E8FA]' : 'bg-[#F5F8FC] text-[#7C91A6] cursor-not-allowed'}`}>
-            Chọn tệp sao lưu (.json)
+          <p className="text-xs text-[#52667A]">
+            Chỉ tài khoản SUPER_ADMIN được phép phục hồi. Yêu cầu xác nhận rõ ràng trước khi ghi đè và hỗ trợ đồng bộ thẳng lên Cloud Firestore.
+          </p>
+          <label
+            className={`block w-full text-center px-4 py-2 text-xs font-medium rounded-lg border border-[#DCE5F0] ${
+              canRestoreBackup(user) && !cloudBusy
+                ? 'bg-[#EAF3FC] text-[#123B64] cursor-pointer hover:bg-[#D6E8FA]'
+                : 'bg-[#F5F8FC] text-[#7C91A6] cursor-not-allowed'
+            }`}
+          >
+            {cloudBusy ? 'Đang đồng bộ phục hồi...' : 'Chọn tệp sao lưu (.json)'}
             <input
               type="file"
               accept=".json"
-              disabled={!canRestoreBackup(user)}
+              disabled={!canRestoreBackup(user) || cloudBusy}
               className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = () => onRestoreJson(String(reader.result || ''));
-                reader.readAsText(file);
-              }}
+              onChange={handleSelectRestoreFile}
             />
           </label>
         </div>
 
-        <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 space-y-3">
-          <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
-            <RotateCcw className="w-4 h-4 text-[#B45309]" /> Khôi phục dữ liệu giả lập gốc
+        {!IS_PRODUCTION_ENV && onResetDemo ? (
+          <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 space-y-3">
+            <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
+              <RotateCcw className="w-4 h-4 text-[#B45309]" /> Khôi phục danh mục gốc (Dev)
+            </div>
+            <p className="text-xs text-[#52667A]">
+              Chỉ hiển thị trên môi trường phát triển (Development). Tự động ẩn và khóa hoàn toàn trên Production.
+            </p>
+            <button
+              onClick={onResetDemo}
+              className="w-full px-4 py-2 text-xs font-medium text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] rounded-lg cursor-pointer"
+            >
+              Đặt lại dữ liệu giả lập
+            </button>
           </div>
-          <p className="text-xs text-[#52667A]">Đưa dữ liệu xem trước trên trình duyệt về bộ dữ liệu giả lập ban đầu.</p>
-          <button
-            onClick={onResetDemo}
-            className="w-full px-4 py-2 text-xs font-medium text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] rounded-lg cursor-pointer"
-          >
-            Đặt lại dữ liệu giả lập
-          </button>
-        </div>
+        ) : (
+          <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 space-y-3">
+            <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
+              <Shield className="w-4 h-4 text-[#24966B]" /> Bảo vệ dữ liệu Production
+            </div>
+            <p className="text-xs text-[#52667A]">
+              Chức năng đặt lại dữ liệu giả lập đã được <strong>khóa hoàn toàn</strong> trên môi trường Production. Dữ liệu Cloud Firestore được bảo vệ bởi PITR (7 ngày) và Scheduled Backups.
+            </p>
+            <div className="w-full px-3 py-2 text-center text-[11px] font-semibold text-[#1E7E5A] bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg">
+              Chế độ an toàn Production đang bật
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 flex items-start gap-3 text-xs text-[#52667A]">
         <Shield className="w-4 h-4 text-[#123B64] shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <div className="font-semibold text-[#123B64]">Thống kê dung lượng cơ sở dữ liệu giả lập hiện tại</div>
+          <div className="font-semibold text-[#123B64]">
+            Thống kê dung lượng cơ sở dữ liệu hiện tại (Năm học {db.schoolYear})
+          </div>
           <div className="font-mono tabular-nums flex flex-wrap gap-x-4 gap-y-1">
             <span>DON_VI: {db.DON_VI.length}</span>
             <span>LIEN_DOI: {db.LIEN_DOI.length}</span>
@@ -880,6 +980,102 @@ export function AdminSystemView({
           </div>
         </div>
       </div>
+
+      {/* Modal xác nhận phục hồi JSON & đồng bộ Cloud Firestore */}
+      <Modal
+        open={Boolean(restorePreview)}
+        title="Xác nhận phục hồi cơ sở dữ liệu từ tệp sao lưu JSON"
+        subtitle="Thao tác này sẽ ghi đè dữ liệu hiện tại bằng nội dung từ tệp sao lưu."
+        onClose={() => setRestorePreview(null)}
+        maxWidth="max-w-lg"
+      >
+        {restorePreview && (
+          <div className="space-y-4 text-xs">
+            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg p-3.5 flex items-start gap-2.5 text-[#92400E]">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <strong>Cảnh báo quan trọng:</strong> Vui lòng kiểm tra kỹ thông tin bản sao lưu bên dưới và tải xuống một bản sao lưu hiện tại trước khi xác nhận ghi đè.
+              </div>
+            </div>
+
+            <div className="bg-[#F8FBFF] border border-[#DCE5F0] rounded-lg p-3.5 space-y-1.5 text-[#12263A]">
+              <div>
+                <strong>Tệp đã chọn:</strong> <span className="font-mono">{restorePreview.fileName}</span>
+              </div>
+              <div>
+                <strong>Năm học trong tệp:</strong>{' '}
+                <span className="font-mono font-semibold text-[#123B64]">{restorePreview.schoolYear}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1 font-mono text-[11px] text-[#52667A]">
+                <span>Đơn vị: {restorePreview.donViCount}</span>
+                <span>Liên đội: {restorePreview.lienDoiCount}</span>
+                <span>Tài khoản: {restorePreview.usersCount}</span>
+                <span>Bản ghi nghiệp vụ: {restorePreview.businessRecordsCount}</span>
+                <span>Báo cáo: {restorePreview.reportsCount}</span>
+                <span>Bảng điểm: {restorePreview.scoringRunsCount}</span>
+              </div>
+            </div>
+
+            {cloudMode === 'CLOUD' ? (
+              <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#C8DDF3] bg-[#EAF3FC] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={restoreSyncCloud}
+                  onChange={(e) => setRestoreSyncCloud(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#123B64]"
+                />
+                <div className="text-[#123B64]">
+                  <div className="font-semibold">Đồng bộ dữ liệu phục hồi lên Cloud Firestore</div>
+                  <div className="text-[11px] text-[#3A5A7A] mt-0.5">
+                    Tự động đẩy toàn bộ danh mục, cấu hình N/A theo năm học và các bản ghi trong tệp JSON lên Cloud Firestore để áp dụng cho mọi thiết bị.
+                  </div>
+                </div>
+              </label>
+            ) : (
+              <div className="p-3 rounded-lg border border-[#DCE5F0] bg-[#F5F8FC] text-[#52667A]">
+                Phiên hiện tại đang ở <strong>chế độ cục bộ (LOCAL)</strong>. Nếu muốn đẩy dữ liệu phục hồi lên Cloud Firestore, hãy đăng nhập Google bằng tài khoản Chủ sở hữu (<span className="font-mono">{OWNER_SUPER_ADMIN_EMAIL}</span>) trước khi phục hồi.
+              </div>
+            )}
+
+            <div>
+              <label className="block font-medium text-[#12263A] mb-1">
+                Nhập cụm từ <code className="px-1.5 py-0.5 bg-[#F1F5F9] rounded font-bold text-[#C93B3B]">PHUC HOI</code> để mở khóa nút xác nhận:
+              </label>
+              <input
+                type="text"
+                value={restoreConfirmText}
+                onChange={(e) => setRestoreConfirmText(e.target.value)}
+                placeholder="Nhập chính xác: PHUC HOI"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0]">
+              <button
+                type="button"
+                onClick={() => setRestorePreview(null)}
+                className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={restoreConfirmText.trim().toUpperCase() !== 'PHUC HOI' || cloudBusy}
+                onClick={() => {
+                  const payload = restorePreview.rawJson;
+                  const syncCloud = cloudMode === 'CLOUD' && restoreSyncCloud;
+                  setRestorePreview(null);
+                  setRestoreConfirmText('');
+                  onRestoreJson(payload, { syncToCloud: syncCloud });
+                }}
+                className="px-4 py-2 font-semibold text-white bg-[#C93B3B] hover:bg-[#A82C2C] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg cursor-pointer"
+              >
+                Xác nhận phục hồi dữ liệu
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

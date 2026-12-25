@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, AlertTriangle, CheckCircle2, FileText } from 'lucide-react';
 import { DatabaseState, UserAccount, WorkflowStatus } from '../../types/schema';
 import { canAccessDonVi, canAccessLienDoi, canReadAllCity } from '../../services/authService';
-import { runScoringEngine } from '../../services/scoringEngine';
+import { matchesRecordSchoolYear, runScoringEngine } from '../../services/scoringEngine';
 import { IndicatorBarChart, WorkflowDonutChart } from '../Charts';
 import { KpiMetric, WorkflowStatusText } from '../SharedUI';
 
@@ -96,7 +96,12 @@ export function DashboardsView({
       ...db.HO_TRO,
       ...db.QUYEN_TRE_EM,
       ...db.BAO_VE_TRE_EM,
-    ].filter((r) => r.recordStatus === 'ACTIVE' && scopedLDIds.has(r.lienDoiId));
+    ].filter(
+      (r) =>
+        r.recordStatus === 'ACTIVE' &&
+        matchesRecordSchoolYear(r.schoolYear, db.schoolYear) &&
+        scopedLDIds.has(r.lienDoiId)
+    );
   }, [db, scopedLDIds]);
 
   const statusCounts = useMemo(() => {
@@ -130,7 +135,12 @@ export function DashboardsView({
       : 0;
 
   const missingDataLDs = scopedLienDois.filter((ld) => {
-    const tc = db.TO_CHUC_DOI.find((r) => r.lienDoiId === ld.lienDoiId && r.recordStatus === 'ACTIVE');
+    const tc = db.TO_CHUC_DOI.find(
+      (r) =>
+        r.lienDoiId === ld.lienDoiId &&
+        r.recordStatus === 'ACTIVE' &&
+        matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
+    );
     return !tc || tc.status === 'DRAFT' || tc.status === 'NEED_REVISION';
   });
 
@@ -292,7 +302,10 @@ export function DashboardsView({
                 {scopedLienDois.map((ld) => {
                   const dv = db.DON_VI.find((d) => d.donViId === ld.donViId);
                   const tc = db.TO_CHUC_DOI.find(
-                    (r) => r.lienDoiId === ld.lienDoiId && r.recordStatus === 'ACTIVE'
+                    (r) =>
+                      r.lienDoiId === ld.lienDoiId &&
+                      r.recordStatus === 'ACTIVE' &&
+                      matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
                   );
                   return (
                     <tr key={ld.lienDoiId} className="hover:bg-[#F8FBFF]">
@@ -330,7 +343,12 @@ export function DashboardsView({
           <div className="space-y-3 flex-1">
             {missingDataLDs.length > 0 ? (
               missingDataLDs.map((ld) => {
-                const tc = db.TO_CHUC_DOI.find((r) => r.lienDoiId === ld.lienDoiId && r.recordStatus === 'ACTIVE');
+                const tc = db.TO_CHUC_DOI.find(
+                  (r) =>
+                    r.lienDoiId === ld.lienDoiId &&
+                    r.recordStatus === 'ACTIVE' &&
+                    matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
+                );
                 return (
                   <div key={ld.lienDoiId} className="p-3 bg-[#FFFBEB] border border-[#FDE68A] rounded-lg">
                     <div className="flex items-start gap-2">

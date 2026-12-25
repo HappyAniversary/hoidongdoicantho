@@ -15,14 +15,18 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider, testConnection, usernameToAuthEmail } from './firebase';
 import {
+  BUSINESS_TABLES,
   CloudUserBinding,
+  buildAcademicYearOptions,
   changeOwnCloudPassword,
   deleteCloudUser,
   fetchCloudDatabaseState,
   fetchCloudDispatchReceipts,
   getOrBootstrapUserBinding,
+  isValidAcademicYearPair,
   mapFirebaseAuthError,
   markCloudLastLogin,
+  normalizeSchoolYear,
   provisionManyCloudUsers,
   provisionSingleCloudUser,
   saveCloudConfirmedNA,
@@ -33,6 +37,7 @@ import {
   saveCloudRecord,
   saveCloudReport,
   saveCloudScoringRun,
+  saveCloudSystemConfig,
   saveCloudUserAndBinding,
   syncCatalogAndDataToCloud,
   writeCloudAuditLog,
@@ -60,6 +65,8 @@ import {
   LogOut,
   KeyRound,
   Mail,
+  Lock,
+  PlusCircle,
 } from 'lucide-react';
 import { ROLE_LABELS } from './data/criteriaConfig';
 import { createOfficialDirectoryDatabaseState } from './data/officialDirectory';
@@ -140,6 +147,15 @@ const STORAGE_KEY = 'cantho_doitntp_2026_2027_v2_official';
 const AUTH_SESSION_KEY = 'cantho_doitntp_auth_session_v1';
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_MS = 30_000;
+const IS_PRODUCTION_ENV = Boolean(
+  (import.meta as unknown as { env?: { PROD?: boolean; VITE_APP_ENV?: string } }).env?.PROD ||
+    (import.meta as unknown as { env?: { PROD?: boolean; VITE_APP_ENV?: string } }).env?.VITE_APP_ENV ===
+      'production'
+);
+const DEFAULT_CURRENT_SCHOOL_YEAR = normalizeSchoolYear(
+  (import.meta as unknown as { env?: { VITE_CURRENT_SCHOOL_YEAR?: string } }).env?.VITE_CURRENT_SCHOOL_YEAR,
+  '2026-2027'
+);
 
 function readStoredAuthUserId(): string | null {
   try {
@@ -284,7 +300,15 @@ function loadState(): DatabaseState {
     if (raw) {
       const parsed = JSON.parse(raw) as DatabaseState;
       if (parsed && Array.isArray(parsed.DON_VI) && Array.isArray(parsed.LIEN_DOI)) {
-        const withOwner = ensureOwnerUser(parsed);
+        const sy = normalizeSchoolYear(parsed.schoolYear, DEFAULT_CURRENT_SCHOOL_YEAR);
+        const withOwner = ensureOwnerUser({
+          ...parsed,
+          schoolYear: sy,
+          confirmedNAByYear: {
+            ...(parsed.confirmedNAByYear || {}),
+            [sy]: parsed.confirmedNA || {},
+          },
+        });
         const withAdmins = ensureCityAdminAccounts(withOwner.USERS);
         const withWards = ensureWardAccounts(withAdmins.users, withOwner.DON_VI);
         const withSchools = ensureSchoolAccounts(withWards.users, withOwner.DON_VI, withOwner.LIEN_DOI);
@@ -296,11 +320,18 @@ function loadState(): DatabaseState {
     // Fallback to official 103/239 directory dataset
   }
   const initial = ensureOwnerUser(createOfficialDirectoryDatabaseState());
+  const sy = normalizeSchoolYear(initial.schoolYear, DEFAULT_CURRENT_SCHOOL_YEAR);
   const withAdmins = ensureCityAdminAccounts(initial.USERS);
   const withWards = ensureWardAccounts(withAdmins.users, initial.DON_VI);
   const withSchools = ensureSchoolAccounts(withWards.users, initial.DON_VI, initial.LIEN_DOI);
   const withCreds = ensureStaffAccountCredentials(withSchools.users);
-  return { ...initial, VAN_BAN: Array.isArray(initial.VAN_BAN) ? initial.VAN_BAN : [], USERS: withCreds.users };
+  return {
+    ...initial,
+    schoolYear: sy,
+    confirmedNAByYear: { [sy]: initial.confirmedNA || {} },
+    VAN_BAN: Array.isArray(initial.VAN_BAN) ? initial.VAN_BAN : [],
+    USERS: withCreds.users,
+  };
 }
 
 export default function App() {
@@ -331,6 +362,8 @@ export default function App() {
   const [cloudBinding, setCloudBinding] = useState<CloudUserBinding | null>(null);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudProgress, setCloudProgress] = useState('');
+  const [yearModalOpen, setYearModalOpen] = useState(false);
+  const [nextAcademicYearInput, setNextAcademicYearInput] = useState('');
 
   useEffect(() => {
     void testConnection();
@@ -380,6 +413,154 @@ export default function App() {
 
   const activeUser: UserAccount = authenticatedUser || db.USERS[0];
 
+  const currentSchoolYear = useMemo(() => {
+    const cfg = db.CONFIG.find((c) => c.key === 'CURRENT_SCHOOL_YEAR' || c.configId === 'CFG-001');
+    return normalizeSchoolYear(cfg?.value, DEFAULT_CURRENT_SCHOOL_YEAR);
+  }, [db.CONFIG]);
+
+  const availableSchoolYears = useMemo(() => {
+    const discovered: Array<string | undefined> = [
+      db.schoolYear,
+      ...Object.keys(db.confirmedNAByYear || {}),
+      ...db.BAO_CAO.map((r) => r.schoolYear),
+      ...db.CHAM_DIEM.map((r) => r.schoolYear),
+      ...db.TO_CHUC_DOI.map((r) => r.schoolYear),
+    ];
+    return buildAcademicYearOptions(currentSchoolYear, discovered);
+  }, [currentSchoolYear, db.schoolYear, db.confirmedNAByYear, db.BAO_CAO, db.CHAM_DIEM, db.TO_CHUC_DOI]);
+
+  const isReadOnlyYear = db.schoolYear !== currentSchoolYear;
+
+  function assertEditableSchoolYear(): boolean {
+    if (isReadOnlyYear) {
+      notify(
+        'error',
+        `Năm học ${db.schoolYear} đang ở chế độ chỉ đọc (tra cứu lịch sử). Vui lòng chuyển sang Năm học hiện hành (${currentSchoolYear}) để nhập hoặc phê duyệt số liệu.`
+      );
+      return false;
+    }
+    return true;
+  }
+
+  async function handleSwitchSchoolYear(rawYear: string) {
+    if (!isValidAcademicYearPair(rawYear)) {
+      notify('error', 'Định dạng Năm học không hợp lệ. Vui lòng chọn theo cặp năm học liên tiếp (VD: 2025-2026, 2026-2027).');
+      return;
+    }
+    const targetYear = rawYear.trim();
+    if (targetYear === db.schoolYear) return;
+
+    setDb((prev) => {
+      const nextMap = {
+        ...(prev.confirmedNAByYear || {}),
+        [prev.schoolYear]: prev.confirmedNA || {},
+      };
+      return {
+        ...prev,
+        schoolYear: targetYear,
+        confirmedNA: nextMap[targetYear] || {},
+        confirmedNAByYear: nextMap,
+      };
+    });
+
+    if (cloudMode === 'CLOUD' && cloudBinding && auth.currentUser) {
+      setCloudBusy(true);
+      setCloudProgress(`Đang tải dữ liệu Năm học ${targetYear} từ Cloud...`);
+      try {
+        const snapshotForFetch: DatabaseState = {
+          ...db,
+          schoolYear: targetYear,
+          confirmedNAByYear: {
+            ...(db.confirmedNAByYear || {}),
+            [db.schoolYear]: db.confirmedNA || {},
+          },
+        };
+        const res = await fetchCloudDatabaseState(snapshotForFetch, cloudBinding, {
+          schoolYear: targetYear,
+        });
+        if (res.bootstrapped) {
+          setDb(res.state);
+        }
+      } catch (err) {
+        notify(
+          'error',
+          `Không thể tải dữ liệu Cloud cho năm học ${targetYear}: ${err instanceof Error ? err.message : String(err)}`
+        );
+      } finally {
+        setCloudBusy(false);
+        setCloudProgress('');
+      }
+    }
+
+    notify(
+      'info',
+      targetYear === currentSchoolYear
+        ? `Đã chuyển về Năm học hiện hành ${targetYear} — sẵn sàng nhập liệu và phê duyệt.`
+        : `Đang tra cứu Năm học cũ ${targetYear} — tự động bật chế độ Chỉ đọc (Read-only) để bảo toàn số liệu lịch sử.`
+    );
+  }
+
+  function handleActivateCurrentSchoolYear(newPair: string) {
+    if (!isCityLevel(activeUser)) {
+      notify('error', 'Chỉ Hội đồng Đội thành phố (CITY_ADMIN / SUPER_ADMIN) được mở hoặc chuyển Năm học hiện hành.');
+      return;
+    }
+    const clean = newPair.trim();
+    if (!isValidAcademicYearPair(clean)) {
+      notify(
+        'error',
+        'Năm học của học sinh phải theo định dạng cặp năm liên tiếp YYYY-YYYY (ví dụ: 2025-2026, 2026-2027, 2027-2028).'
+      );
+      return;
+    }
+    const now = new Date().toISOString();
+    setDb((prev) => {
+      const hasCfg = prev.CONFIG.some((c) => c.key === 'CURRENT_SCHOOL_YEAR' || c.configId === 'CFG-001');
+      const nextConfigs = hasCfg
+        ? prev.CONFIG.map((c) =>
+            c.key === 'CURRENT_SCHOOL_YEAR' || c.configId === 'CFG-001'
+              ? { ...c, key: 'CURRENT_SCHOOL_YEAR', value: clean, isOfficial: true, updatedBy: activeUser.email || activeUser.userId, updatedAt: now }
+              : c
+          )
+        : [
+            {
+              configId: 'CFG-001',
+              group: 'SCHOOL_YEAR' as const,
+              key: 'CURRENT_SCHOOL_YEAR',
+              value: clean,
+              description: 'Năm học đang hoạt động trên toàn hệ thống',
+              isOfficial: true,
+              updatedBy: activeUser.email || activeUser.userId,
+              updatedAt: now,
+            },
+            ...prev.CONFIG,
+          ];
+      const nextMap = {
+        ...(prev.confirmedNAByYear || {}),
+        [prev.schoolYear]: prev.confirmedNA || {},
+      };
+      return {
+        ...prev,
+        CONFIG: nextConfigs,
+        schoolYear: clean,
+        confirmedNA: nextMap[clean] || {},
+        confirmedNAByYear: nextMap,
+        AUDIT_LOG: appendAudit(prev, {
+          action: 'CONFIG_UPDATE',
+          tableName: 'CONFIG',
+          recordId: 'CURRENT_SCHOOL_YEAR',
+          summary: `Chuyển Năm học hiện hành của toàn hệ thống sang ${clean}`,
+        }),
+      };
+    });
+    persistCloud(
+      () => saveCloudSystemConfig('CFG-001', 'CURRENT_SCHOOL_YEAR', clean, true),
+      `cập nhật năm học hiện hành ${clean}`
+    );
+    setYearModalOpen(false);
+    void handleSwitchSchoolYear(clean);
+  }
+
   function notify(type: 'success' | 'error' | 'info', message: string) {
     setFeedback({ type, message });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -408,6 +589,7 @@ export default function App() {
   }
 
   function handleSaveRecord(tableName: string, record: Record<string, unknown>, mode: 'DRAFT' | 'SUBMITTED') {
+    if (!assertEditableSchoolYear()) return;
     const pkMap: Record<string, string> = {
       TO_CHUC_DOI: 'toChucId',
       HOAT_DONG: 'hoatDongId',
@@ -482,6 +664,7 @@ export default function App() {
       ...record,
       [pk]: id,
       donViId: authDvId,
+      schoolYear: db.schoolYear,
       status: mode,
       recordStatus: record.recordStatus || 'ACTIVE',
       createdBy: existingRec ? existingRec.createdBy : actorIdentity,
@@ -541,6 +724,7 @@ export default function App() {
     target: WorkflowStatus,
     note?: string
   ) {
+    if (!assertEditableSchoolYear()) return;
     const existingList = (db[tableName as keyof DatabaseState] as unknown as Array<Record<string, unknown>>) || [];
     const current = existingList.find((r) => String(r[idField]) === recordId);
     if (!current) return;
@@ -606,6 +790,7 @@ export default function App() {
   }
 
   function handleUnlockRecord(tableName: string, idField: string, recordId: string, reason: string) {
+    if (!assertEditableSchoolYear()) return;
     const existingList = (db[tableName as keyof DatabaseState] as unknown as Array<Record<string, unknown>>) || [];
     const current = existingList.find((r) => String(r[idField]) === recordId);
     if (!current) return;
@@ -653,6 +838,7 @@ export default function App() {
   }
 
   function handleSaveScoringRun(run: ScoringRunRecord) {
+    if (!assertEditableSchoolYear()) return;
     if (run.mode === 'OFFICIAL_LOCKED' && !canLockOrUnlock(activeUser)) {
       notify('error', 'Chỉ Hội đồng Đội thành phố được lưu bản chụp điểm chính thức.');
       return;
@@ -673,10 +859,12 @@ export default function App() {
   }
 
   function handleToggleNA(code: string, confirmed: boolean, reason: string) {
+    if (!assertEditableSchoolYear()) return;
     if (!canConfirmNA(activeUser)) {
       notify('error', 'Chỉ Hội đồng Đội thành phố được xác nhận hoặc hủy N/A theo Mục II.5.');
       return;
     }
+    const targetSy = db.schoolYear;
     const nextNA = {
       ...db.confirmedNA,
       [code]: {
@@ -689,15 +877,19 @@ export default function App() {
     setDb((prev) => ({
       ...prev,
       confirmedNA: nextNA,
+      confirmedNAByYear: {
+        ...(prev.confirmedNAByYear || {}),
+        [targetSy]: nextNA,
+      },
       AUDIT_LOG: appendAudit(prev, {
         action: 'CONFIG_UPDATE',
         tableName: 'CONFIG',
-        recordId: `NA-${code}`,
-        summary: `${confirmed ? 'Xác nhận' : 'Bỏ'} loại trừ N/A tiêu chí ${code}`,
+        recordId: `NA-${targetSy}-${code}`,
+        summary: `${confirmed ? 'Xác nhận' : 'Bỏ'} loại trừ N/A tiêu chí ${code} (Năm học ${targetSy})`,
         reason,
       }),
     }));
-    persistCloud(() => saveCloudConfirmedNA(nextNA), 'cập nhật cấu hình N/A');
+    persistCloud(() => saveCloudConfirmedNA(nextNA, targetSy), `cập nhật cấu hình N/A năm học ${targetSy}`);
   }
 
   function handleSaveReport(
@@ -714,6 +906,7 @@ export default function App() {
       ghiChuThieuDuLieu?: string;
     }
   ) {
+    if (!assertEditableSchoolYear()) return;
     const id = `BC-${Date.now().toString(36).toUpperCase()}`;
     const now = new Date().toISOString();
     const targetScope = options?.phamVi || 'THANH_PHO';
@@ -948,6 +1141,7 @@ export default function App() {
   }
 
   function handleSendDispatch(vb: VanBanRecord) {
+    if (!assertEditableSchoolYear()) return;
     setDb((prev) => ({
       ...prev,
       VAN_BAN: [vb, ...(prev.VAN_BAN || [])],
@@ -963,6 +1157,7 @@ export default function App() {
   }
 
   function handleSaveDispatchReceipt(vanBanId: string, receipt: VanBanReceipt) {
+    if (!assertEditableSchoolYear()) return;
     setDb((prev) => ({
       ...prev,
       VAN_BAN: (prev.VAN_BAN || []).map((v) =>
@@ -981,6 +1176,7 @@ export default function App() {
   }
 
   function handleArchiveDispatch(vanBanId: string) {
+    if (!assertEditableSchoolYear()) return;
     const target = (db.VAN_BAN || []).find((v) => v.vanBanId === vanBanId);
     if (!target) return;
     const archived: VanBanRecord = { ...target, recordStatus: 'ARCHIVED', updatedAt: new Date().toISOString() };
@@ -1442,12 +1638,15 @@ export default function App() {
       return;
     }
     setCloudBusy(true);
-    setCloudProgress('Đang tải dữ liệu mới nhất từ Cloud...');
+    setCloudProgress(`Đang làm mới dữ liệu Năm học ${db.schoolYear} từ Cloud...`);
     try {
-      const res = await fetchCloudDatabaseState(db, cloudBinding);
+      const res = await fetchCloudDatabaseState(db, cloudBinding, {
+        schoolYear: db.schoolYear,
+        forceRefreshCatalog: true,
+      });
       if (res.bootstrapped) {
         setDb(res.state);
-        notify('success', 'Đã tải dữ liệu mới nhất từ Cloud Firestore.');
+        notify('success', `Đã làm mới toàn bộ danh mục và dữ liệu Năm học ${db.schoolYear} từ Cloud Firestore.`);
       } else {
         notify('info', 'Dữ liệu Cloud chưa được khởi tạo. Chủ sở hữu hãy bấm "Đồng bộ danh mục lên Cloud".');
       }
@@ -1459,29 +1658,110 @@ export default function App() {
     }
   }
 
-  function handleRestoreJson(jsonText: string) {
+  async function handleRestoreJson(jsonText: string, options?: { syncToCloud?: boolean }) {
     if (!canRestoreBackup(activeUser)) {
       notify('error', 'Chỉ Quản trị hệ thống (SUPER_ADMIN) mới được phục hồi dữ liệu.');
       return;
     }
     try {
       const parsed = JSON.parse(jsonText) as DatabaseState;
-      if (!parsed.DON_VI || !parsed.LIEN_DOI || !parsed.USERS) {
-        throw new Error('Cấu trúc tệp JSON không hợp lệ.');
+      if (!Array.isArray(parsed.DON_VI) || !Array.isArray(parsed.LIEN_DOI) || !Array.isArray(parsed.USERS)) {
+        throw new Error('Cấu trúc tệp JSON không hợp lệ (thiếu DON_VI, LIEN_DOI hoặc USERS).');
       }
-      const withOwner = ensureOwnerUser(parsed);
+      const restoredSy = normalizeSchoolYear(parsed.schoolYear, currentSchoolYear);
+      const safeTables: Partial<DatabaseState> = {};
+      BUSINESS_TABLES.forEach((tbl) => {
+        const arr = parsed[tbl as keyof DatabaseState];
+        (safeTables as Record<string, unknown>)[tbl] = Array.isArray(arr) ? arr : [];
+      });
+
+      const baseRestored: DatabaseState = {
+        ...parsed,
+        ...safeTables,
+        schoolYear: restoredSy,
+        CONFIG: Array.isArray(parsed.CONFIG) ? parsed.CONFIG : db.CONFIG,
+        SAN_CHOI_TW: Array.isArray(parsed.SAN_CHOI_TW) ? parsed.SAN_CHOI_TW : [],
+        BAO_CAO: Array.isArray(parsed.BAO_CAO) ? parsed.BAO_CAO : [],
+        CHAM_DIEM: Array.isArray(parsed.CHAM_DIEM) ? parsed.CHAM_DIEM : [],
+        AUDIT_LOG: Array.isArray(parsed.AUDIT_LOG) ? parsed.AUDIT_LOG : [],
+        VAN_BAN: Array.isArray(parsed.VAN_BAN) ? parsed.VAN_BAN : [],
+        confirmedNA: parsed.confirmedNA || {},
+        confirmedNAByYear: {
+          ...(parsed.confirmedNAByYear || {}),
+          [restoredSy]: parsed.confirmedNA || {},
+        },
+      };
+
+      const withOwner = ensureOwnerUser(baseRestored);
       const withAdmins = ensureCityAdminAccounts(withOwner.USERS);
       const withWards = ensureWardAccounts(withAdmins.users, withOwner.DON_VI);
       const withSchools = ensureSchoolAccounts(withWards.users, withOwner.DON_VI, withOwner.LIEN_DOI);
       const withCreds = ensureStaffAccountCredentials(withSchools.users);
-      setDb({ ...withOwner, VAN_BAN: Array.isArray(withOwner.VAN_BAN) ? withOwner.VAN_BAN : [], USERS: withCreds.users });
-      notify('success', 'Đã phục hồi cơ sở dữ liệu từ tệp sao lưu JSON.');
+      const restoredState: DatabaseState = {
+        ...withOwner,
+        USERS: withCreds.users,
+        AUDIT_LOG: [
+          ...withOwner.AUDIT_LOG,
+          {
+            logId: `LOG-${Date.now().toString(36).toUpperCase()}`,
+            timestamp: new Date().toISOString(),
+            userId: activeUser.userId,
+            userEmail: activeUser.email || activeUser.username || '',
+            userRole: activeUser.roles[0] || 'SUPER_ADMIN',
+            action: 'RESTORE',
+            tableName: 'SYSTEM',
+            recordId: `RESTORE-${restoredSy}`,
+            summary: `Phục hồi cơ sở dữ liệu từ tệp sao lưu JSON (Năm học ${restoredSy}).`,
+          },
+        ],
+      };
+
+      setDb(restoredState);
+
+      if (options?.syncToCloud) {
+        if (cloudMode !== 'CLOUD' || !auth.currentUser) {
+          notify(
+            'info',
+            'Đã phục hồi dữ liệu cục bộ, nhưng chưa đồng bộ lên Cloud vì bạn chưa đăng nhập Google tài khoản Chủ sở hữu.'
+          );
+          return;
+        }
+        setCloudBusy(true);
+        setCloudProgress('Đang đồng bộ dữ liệu phục hồi lên Cloud Firestore...');
+        try {
+          const syncRes = await syncCatalogAndDataToCloud(restoredState, (label) => setCloudProgress(label));
+          await writeCloudAuditLog(
+            'RESTORE',
+            'SYSTEM',
+            `RESTORE-${restoredSy}`,
+            `Phục hồi từ tệp JSON & đồng bộ Cloud Firestore (Năm học ${restoredSy}: ${syncRes.records} bản ghi, ${syncRes.donVi} đơn vị, ${syncRes.lienDoi} Liên đội).`
+          );
+          notify(
+            'success',
+            `Đã phục hồi & đồng bộ lên Cloud Firestore thành công: ${syncRes.donVi} đơn vị, ${syncRes.lienDoi} Liên đội, ${syncRes.records} bản ghi nghiệp vụ, ${syncRes.reports} báo cáo.`
+          );
+        } catch (cloudErr) {
+          notify(
+            'error',
+            `Đã phục hồi cục bộ nhưng lỗi khi đồng bộ Cloud: ${cloudErr instanceof Error ? cloudErr.message : String(cloudErr)}`
+          );
+        } finally {
+          setCloudBusy(false);
+          setCloudProgress('');
+        }
+      } else {
+        notify('success', `Đã phục hồi cơ sở dữ liệu cục bộ từ tệp sao lưu JSON (Năm học ${restoredSy}).`);
+      }
     } catch (e) {
       notify('error', `Không thể phục hồi: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
   function handleResetDemo() {
+    if (IS_PRODUCTION_ENV) {
+      notify('error', 'Chức năng đặt lại dữ liệu giả lập đã bị khóa hoàn toàn trên môi trường Production.');
+      return;
+    }
     const base = ensureOwnerUser(createOfficialDirectoryDatabaseState());
     const withAdmins = ensureCityAdminAccounts(base.USERS);
     const withWards = ensureWardAccounts(withAdmins.users, base.DON_VI);
@@ -1502,6 +1782,7 @@ export default function App() {
     dv: Partial<DonVi> & { tenDonVi: string; loaiDonVi: 'PHUONG' | 'XA' },
     isSelfDeclared: boolean
   ) {
+    if (!assertEditableSchoolYear()) return;
     const isAuditorOnly = activeUser.roles.length === 1 && activeUser.roles[0] === 'AUDITOR';
     if (isAuditorOnly) {
       notify('error', 'Cán bộ kiểm tra (AUDITOR) chỉ có quyền xem, không được tạo đơn vị.');
@@ -1577,6 +1858,7 @@ export default function App() {
     },
     isSelfDeclared: boolean
   ) {
+    if (!assertEditableSchoolYear()) return;
     const isAuditorOnly = activeUser.roles.length === 1 && activeUser.roles[0] === 'AUDITOR';
     if (isAuditorOnly) {
       notify('error', 'Cán bộ kiểm tra (AUDITOR) chỉ có quyền xem, không được tạo Liên đội.');
@@ -1658,6 +1940,7 @@ export default function App() {
   }
 
   function handleApprovePendingUnit(kind: 'DON_VI' | 'LIEN_DOI', id: string) {
+    if (!assertEditableSchoolYear()) return;
     if (!isCityLevel(activeUser)) {
       notify('error', 'Chỉ Hội đồng Đội thành phố (CITY_ADMIN / SUPER_ADMIN) được duyệt kích hoạt đơn vị phát sinh.');
       return;
@@ -1716,6 +1999,7 @@ export default function App() {
   }
 
   function handleBatchImportDirectory(rows: ParsedDirectoryRow[], replaceMode: boolean) {
+    if (!assertEditableSchoolYear()) return;
     if (!isCityLevel(activeUser)) {
       notify('error', 'Chỉ Hội đồng Đội thành phố được nhập lô danh mục 103 xã/phường & 239 Liên đội.');
       return;
@@ -1893,7 +2177,14 @@ export default function App() {
         </div>
         <div className="min-w-0">
           <div className="text-sm font-bold leading-tight truncate">Công tác Đội TP Cần Thơ</div>
-          <div className="text-[11px] text-white/70 truncate">Năm học {db.schoolYear}</div>
+          <div className="text-[11px] text-white/75 truncate flex items-center gap-1.5">
+            <span>Năm học {db.schoolYear}</span>
+            {isReadOnlyYear && (
+              <span className="px-1.5 py-0.2 bg-[#F59E0B]/25 text-[#FCD34D] rounded text-[10px] font-semibold">
+                Chỉ xem
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -2000,6 +2291,52 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Bộ chọn cặp Năm học của học sinh (VD: 2025-2026, 2026-2027) */}
+            <div className="flex items-center gap-1.5">
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium ${
+                  isReadOnlyYear
+                    ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
+                    : 'bg-[#EAF3FC] border-[#C8DDF3] text-[#123B64]'
+                }`}
+              >
+                {isReadOnlyYear ? (
+                  <Lock className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                ) : (
+                  <Calendar className="w-3.5 h-3.5 text-[#1976D2] shrink-0" />
+                )}
+                <span className="hidden sm:inline font-semibold">Năm học:</span>
+                <select
+                  aria-label="Chọn Năm học"
+                  disabled={cloudBusy}
+                  value={db.schoolYear}
+                  onChange={(e) => void handleSwitchSchoolYear(e.target.value)}
+                  className="bg-transparent font-mono font-bold focus:outline-none cursor-pointer disabled:opacity-50"
+                >
+                  {availableSchoolYears.map((sy) => (
+                    <option key={sy} value={sy} className="text-[#12263A] bg-white font-sans">
+                      {sy} {sy === currentSchoolYear ? '(Hiện hành)' : '(Lưu trữ - Chỉ đọc)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {isCityLevel(activeUser) && (
+                <button
+                  type="button"
+                  title="Mở hoặc chuyển Năm học hiện hành mới (VD: 2027-2028)"
+                  onClick={() => {
+                    const curStart = Number(currentSchoolYear.slice(0, 4)) || 2026;
+                    setNextAcademicYearInput(`${curStart + 1}-${curStart + 2}`);
+                    setYearModalOpen(true);
+                  }}
+                  className="hidden xl:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-md cursor-pointer whitespace-nowrap"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 text-[#1976D2]" />
+                  <span>Năm học mới</span>
+                </button>
+              )}
+            </div>
+
             <div className="hidden md:flex items-center gap-2 text-right min-w-0">
               <UserCircle2 className="w-5 h-5 text-[#1976D2] shrink-0" />
               <div className="min-w-0 leading-tight">
@@ -2038,6 +2375,24 @@ export default function App() {
 
         {/* Main Content */}
         <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto space-y-5">
+          {isReadOnlyYear && (
+            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#92400E]">
+              <div className="flex items-start gap-2.5">
+                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
+                <div>
+                  <strong>Chế độ tra cứu lịch sử (Chỉ đọc) — Năm học {db.schoolYear}:</strong> Các thao tác nhập liệu, gửi duyệt, phê duyệt, mở khóa, chấm điểm chính thức và phát hành văn bản được tự động khóa để bảo toàn dữ liệu lưu trữ. Bạn vẫn có thể tra cứu, xem giải thích điểm và xuất báo cáo Excel/Word/PDF.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSwitchSchoolYear(currentSchoolYear)}
+                className="px-3 py-1.5 bg-[#123B64] text-white font-semibold rounded-md hover:bg-[#0D2B4A] cursor-pointer whitespace-nowrap self-start sm:self-auto"
+              >
+                Về năm học {currentSchoolYear} (Hiện hành)
+              </button>
+            </div>
+          )}
+
           {activeUser.mustChangePassword &&
             activeUser.passwordHash &&
             (activeUser.email || '').trim().toLowerCase() !== OWNER_SUPER_ADMIN_EMAIL && (
@@ -2074,6 +2429,7 @@ export default function App() {
             <UnitDirectoryPanel
               db={db}
               user={activeUser}
+              readOnly={isReadOnlyYear}
               onSaveDonVi={handleSaveDonVi}
               onSaveLienDoi={handleSaveLienDoi}
               onApproveUnit={handleApprovePendingUnit}
@@ -2096,6 +2452,7 @@ export default function App() {
               moduleKey={activeNav as DataModuleKey}
               db={db}
               user={activeUser}
+              readOnly={isReadOnlyYear}
               onSaveRecord={handleSaveRecord}
               onTransitionStatus={handleTransitionStatus}
               onUnlockRecord={handleUnlockRecord}
@@ -2106,6 +2463,7 @@ export default function App() {
             <ScoringView
               db={db}
               user={activeUser}
+              readOnly={isReadOnlyYear}
               onSaveScoringRun={handleSaveScoringRun}
               onToggleNA={handleToggleNA}
               onNotify={notify}
@@ -2115,6 +2473,7 @@ export default function App() {
             <ReportsView
               db={db}
               user={activeUser}
+              readOnly={isReadOnlyYear}
               onSaveReport={handleSaveReport}
               onNotify={notify}
             />
@@ -2123,6 +2482,7 @@ export default function App() {
             <VanBanView
               db={db}
               user={activeUser}
+              readOnly={isReadOnlyYear}
               cloudMode={cloudMode}
               onSendDispatch={handleSendDispatch}
               onSaveReceipt={handleSaveDispatchReceipt}
@@ -2150,8 +2510,8 @@ export default function App() {
               onProvisionWardAccounts={handleProvisionWardAccounts}
               onProvisionSchoolAccounts={handleProvisionSchoolAccounts}
               onResetPassword={handleResetUserPassword}
-              onRestoreJson={handleRestoreJson}
-              onResetDemo={handleResetDemo}
+              onRestoreJson={(txt, opts) => void handleRestoreJson(txt, opts)}
+              onResetDemo={IS_PRODUCTION_ENV ? undefined : handleResetDemo}
               onNotify={notify}
             />
           )}
@@ -2172,8 +2532,8 @@ export default function App() {
               onToggleUserActive={handleToggleUserActive}
               onProvisionSchoolAccounts={handleProvisionSchoolAccounts}
               onResetPassword={handleResetUserPassword}
-              onRestoreJson={handleRestoreJson}
-              onResetDemo={handleResetDemo}
+              onRestoreJson={(txt, opts) => void handleRestoreJson(txt, opts)}
+              onResetDemo={IS_PRODUCTION_ENV ? undefined : handleResetDemo}
               onNotify={notify}
             />
           )}
@@ -2194,14 +2554,61 @@ export default function App() {
               onToggleUserActive={handleToggleUserActive}
               onProvisionSchoolAccounts={handleProvisionSchoolAccounts}
               onResetPassword={handleResetUserPassword}
-              onRestoreJson={handleRestoreJson}
-              onResetDemo={handleResetDemo}
+              onRestoreJson={(txt, opts) => void handleRestoreJson(txt, opts)}
+              onResetDemo={IS_PRODUCTION_ENV ? undefined : handleResetDemo}
               onNotify={notify}
             />
           )}
           {activeNav === 'apps-script' && <AppsScriptHubView onNotify={notify} />}
         </main>
       </div>
+
+      <Modal
+        open={yearModalOpen}
+        title="Mở / Chuyển Năm học hiện hành"
+        subtitle="Thiết lập cặp Năm học của học sinh (ví dụ: 2026-2027, 2027-2028). Các năm học cũ sẽ tự động chuyển sang chế độ chỉ đọc (Read-only)."
+        onClose={() => setYearModalOpen(false)}
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleActivateCurrentSchoolYear(nextAcademicYearInput);
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg p-3 text-[#123B64]">
+            Năm học hiện hành đang áp dụng: <strong className="font-mono">{currentSchoolYear}</strong>. Khi chuyển sang năm học mới, toàn bộ số liệu và cấu hình miễn trừ N/A của năm học trước vẫn được giữ nguyên để tra cứu.
+          </div>
+          <div>
+            <label className="block font-medium text-[#52667A] mb-1">
+              Cặp Năm học mới (định dạng YYYY-YYYY, năm sau = năm trước + 1) *
+            </label>
+            <input
+              type="text"
+              value={nextAcademicYearInput}
+              onChange={(e) => setNextAcademicYearInput(e.target.value)}
+              placeholder="VD: 2027-2028"
+              className="w-full px-3 py-2 text-sm font-mono border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0]">
+            <button
+              type="button"
+              onClick={() => setYearModalOpen(false)}
+              className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 font-semibold text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+            >
+              Kích hoạt Năm học hiện hành
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={pwdModalOpen}

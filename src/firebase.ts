@@ -1,16 +1,46 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+import appletConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+function readViteEnv(key: string): string {
+  const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  if (metaEnv && typeof metaEnv[key] === 'string' && metaEnv[key]!.trim()) {
+    return metaEnv[key]!.trim();
+  }
+  const proc = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process;
+  if (proc?.env && typeof proc.env[key] === 'string' && proc.env[key]!.trim()) {
+    return proc.env[key]!.trim();
+  }
+  return '';
+}
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const firebaseConfig = {
+  projectId: readViteEnv('VITE_FIREBASE_PROJECT_ID') || appletConfig.projectId,
+  appId: readViteEnv('VITE_FIREBASE_APP_ID') || appletConfig.appId,
+  apiKey: readViteEnv('VITE_FIREBASE_API_KEY') || appletConfig.apiKey,
+  authDomain: readViteEnv('VITE_FIREBASE_AUTH_DOMAIN') || appletConfig.authDomain,
+  firestoreDatabaseId:
+    readViteEnv('VITE_FIREBASE_FIRESTORE_DATABASE_ID') || appletConfig.firestoreDatabaseId || '(default)',
+  storageBucket: readViteEnv('VITE_FIREBASE_STORAGE_BUCKET') || appletConfig.storageBucket,
+  messagingSenderId: readViteEnv('VITE_FIREBASE_MESSAGING_SENDER_ID') || appletConfig.messagingSenderId,
+  measurementId: readViteEnv('VITE_FIREBASE_MEASUREMENT_ID') || appletConfig.measurementId || '',
+  oAuthClientId: readViteEnv('VITE_FIREBASE_OAUTH_CLIENT_ID') || appletConfig.oAuthClientId || '',
+  recaptchaSiteKey: readViteEnv('VITE_FIREBASE_RECAPTCHA_SITE_KEY') || appletConfig.recaptchaSiteKey || '',
+};
+
+const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
+
+const resolvedDbId = firebaseConfig.firestoreDatabaseId?.trim();
+export const db =
+  !resolvedDbId || resolvedDbId === '(default)'
+    ? getFirestore(app)
+    : getFirestore(app, resolvedDbId);
+
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
-export { firebaseConfig };
 
-export const AUTH_EMAIL_DOMAIN = 'doi-cantho.local';
+export const AUTH_EMAIL_DOMAIN = readViteEnv('VITE_AUTH_EMAIL_DOMAIN') || 'doi-cantho.local';
 
 /**
  * Converts a username (e.g. "nk-thninhkieu" or "tvt") into a deterministic
@@ -52,7 +82,7 @@ export interface FirestoreErrorInfo {
     email?: string | null;
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
-    tenantId?: string | null;
+    tenantId?: boolean | string | null;
     providerInfo?: {
       providerId?: string | null;
       email?: string | null;

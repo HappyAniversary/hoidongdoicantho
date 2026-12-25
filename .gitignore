@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+danh_sach_tai_khoan*.csv

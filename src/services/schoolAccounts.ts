@@ -1,4 +1,5 @@
 import { DonVi, LienDoi, UserAccount } from '../types/schema';
+import { OWNER_SUPER_ADMIN_EMAIL } from './authService';
 
 export const DEFAULT_SCHOOL_PASSWORD = ['Abc', '@', '1234'].join('');
 
@@ -273,7 +274,7 @@ export function ensureSchoolAccounts(
 }
 
 const DEFAULT_STAFF_USERNAMES: Record<string, string> = {
-  'USR-OWNER': 'phu.tanan59@gmail.com',
+  'USR-OWNER': OWNER_SUPER_ADMIN_EMAIL,
   'USR-SUPER': 'superadmin',
   'USR-CITY': 'hoidongdoi-tp',
   'USR-DIST-NK': 'hdd-ninhkieu',

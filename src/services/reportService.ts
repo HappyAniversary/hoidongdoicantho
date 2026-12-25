@@ -5,7 +5,11 @@ import {
   ScoringRunRecord,
   WorkflowStatus,
 } from '../types/schema';
-import { countCriterion22Deduplicated, runScoringEngine } from './scoringEngine';
+import {
+  countCriterion22Deduplicated,
+  matchesRecordSchoolYear,
+  runScoringEngine,
+} from './scoringEngine';
 
 export interface ReportOperationalMetric {
   code: string;
@@ -100,10 +104,13 @@ export function buildStructuredReport(
     phamVi: 'LIEN_DOI' | 'XA_PHUONG' | 'THANH_PHO';
     donViId?: string;
     lienDoiId?: string;
+    schoolYear?: string;
     generatedBy: string;
   }
 ): StructuredReportData {
   const { reportType, phamVi, generatedBy } = params;
+  const targetSchoolYear = String(params.schoolYear || db.schoolYear || '2026-2027').trim();
+  const inYear = (sy?: string) => matchesRecordSchoolYear(sy, targetSchoolYear);
   const mode: 'DRY_RUN' | 'OFFICIAL_LOCKED' =
     reportType === 'TONG_KET_NAM' ? 'OFFICIAL_LOCKED' : 'DRY_RUN';
   const allowedStatuses = new Set<WorkflowStatus>(
@@ -131,11 +138,12 @@ export function buildStructuredReport(
   const reportTypeLabel =
     REPORT_TYPES.find((r) => r.code === reportType)?.label || reportType;
 
-  // Chạy bộ máy tính điểm chuẩn Giai đoạn 4
+  // Chạy bộ máy tính điểm chuẩn Giai đoạn 4 (lọc chặt theo targetSchoolYear)
   const score = runScoringEngine(db, {
     phamVi,
     donViId: effectiveDonViId,
     lienDoiId: effectiveLienDoiId,
+    schoolYear: targetSchoolYear,
     kyDanhGia: reportType,
     mode,
     calculatedBy: generatedBy,
@@ -163,33 +171,33 @@ export function buildStructuredReport(
       : activeWards.reduce((s, d) => s + (d.soLienDoiKeHoach || 0), 0);
   const totalChildren = activeLDs.reduce((s, l) => s + (l.tongSoThieuNhi || 0), 0);
 
-  // Lọc bản ghi theo phạm vi & trạng thái
+  // Lọc bản ghi theo phạm vi, năm học & trạng thái (không cộng dồn giữa các năm học)
   const tcRows = db.TO_CHUC_DOI.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const tgRows = db.THAM_GIA.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const hdRows = db.HOAT_DONG.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const rlRows = db.REN_LUYEN.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const htRows = db.HO_TRO.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const qteRows = db.QUYEN_TRE_EM.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const bvteRows = db.BAO_VE_TRE_EM.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const ktRows = db.KIEM_TRA.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
   const dmRows = db.DOI_MOI.filter(
-    (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
+    (r) => r.recordStatus === 'ACTIVE' && inYear(r.schoolYear) && activeLDIds.has(r.lienDoiId) && allowedStatuses.has(r.status)
   );
 
   // Chống cộng trùng nhiều kỳ cho TO_CHUC_DOI (lấy kỳ mới nhất theo từng Liên đội)
@@ -217,9 +225,17 @@ export function buildStructuredReport(
   }
   const totalThamGiaDK = maxTGByLD.size > 0 ? Array.from(maxTGByLD.values()).reduce((s, v) => s + v, 0) : null;
 
-  // Sân chơi TW 2.2 (lọc trùng trong cùng sân chơi)
-  const validPGs = new Set(db.SAN_CHOI_TW.filter((s) => s.recordStatus === 'ACTIVE').map((s) => s.sanChoiId));
-  const sc22 = countCriterion22Deduplicated(db.THAM_GIA_SAN_CHOI, validPGs, activeLDIds, allowedStatuses);
+  // Sân chơi TW 2.2 (lọc trùng trong cùng sân chơi & đúng năm học)
+  const validPGs = new Set(
+    db.SAN_CHOI_TW.filter((s) => s.recordStatus === 'ACTIVE' && inYear(s.schoolYear)).map((s) => s.sanChoiId)
+  );
+  const sc22 = countCriterion22Deduplicated(
+    db.THAM_GIA_SAN_CHOI,
+    validPGs,
+    activeLDIds,
+    allowedStatuses,
+    targetSchoolYear
+  );
 
   // Rèn luyện
   const rldvDK = rlRows.length > 0 ? rlRows.reduce((s, r) => s + r.tongDoiVienDangKyRLDV, 0) : null;
@@ -272,7 +288,11 @@ export function buildStructuredReport(
     (sum, rows) =>
       sum +
       rows.filter(
-        (r) => r.recordStatus === 'ACTIVE' && activeLDIds.has(r.lienDoiId) && r.status === 'NEED_REVISION'
+        (r) =>
+          r.recordStatus === 'ACTIVE' &&
+          inYear(r.schoolYear) &&
+          activeLDIds.has(r.lienDoiId) &&
+          r.status === 'NEED_REVISION'
       ).length,
     0
   );
@@ -419,6 +439,7 @@ export function buildStructuredReport(
         const s = runScoringEngine(db, {
           phamVi: 'XA_PHUONG',
           donViId: dv.donViId,
+          schoolYear: targetSchoolYear,
           kyDanhGia: reportType,
           mode,
           calculatedBy: generatedBy,
@@ -450,6 +471,7 @@ export function buildStructuredReport(
         const s = runScoringEngine(db, {
           phamVi: 'LIEN_DOI',
           lienDoiId: ld.lienDoiId,
+          schoolYear: targetSchoolYear,
           kyDanhGia: reportType,
           mode,
           calculatedBy: generatedBy,
@@ -530,7 +552,7 @@ export function buildStructuredReport(
       ? 'Chính thức (chỉ tính bản ghi đã xác nhận / đã khóa: APPROVED, LOCKED)'
       : 'Sơ kết / Tạm tính (gồm bản ghi đã gửi duyệt, đang kiểm tra, đã xác nhận, đã khóa)';
 
-  const opening = `Thực hiện Chương trình công tác Đội và phong trào thiếu nhi năm học ${db.schoolYear} của Hội đồng Đội Thành phố Cần Thơ, ${scopeLabel} trân trọng báo cáo ${reportTypeLabel.toLowerCase()} trên cơ sở số liệu tổng hợp tự động từ hệ thống (${modeLabel}). Hệ thống chỉ phản ánh số liệu thực tế đã được ghi nhận và không tự đặt ngưỡng xếp loại thi đua khi chưa có văn bản hướng dẫn chính thức.`;
+  const opening = `Thực hiện Chương trình công tác Đội và phong trào thiếu nhi năm học ${targetSchoolYear} của Hội đồng Đội Thành phố Cần Thơ, ${scopeLabel} trân trọng báo cáo ${reportTypeLabel.toLowerCase()} trên cơ sở số liệu tổng hợp tự động từ hệ thống (${modeLabel}). Hệ thống chỉ phản ánh số liệu thực tế đã được ghi nhận và không tự đặt ngưỡng xếp loại thi đua khi chưa có văn bản hướng dẫn chính thức.`;
 
   const strengths: string[] = [];
   if (strongCriteria.length > 0) {
@@ -643,7 +665,7 @@ export function buildStructuredReport(
     reportType,
     reportTypeLabel,
     title: `${reportTypeLabel.toUpperCase()} — ${scopeLabel.toUpperCase()}`,
-    schoolYear: db.schoolYear,
+    schoolYear: targetSchoolYear,
     phamVi,
     scopeLabel,
     donViId: effectiveDonViId,

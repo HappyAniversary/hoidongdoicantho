@@ -1,6 +1,16 @@
 import { RoleCode, UserAccount } from '../types/schema';
 
-export const OWNER_SUPER_ADMIN_EMAIL = 'phu.tanan59@gmail.com';
+function resolveOwnerEmail(): string {
+  const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  const fromVite = metaEnv?.VITE_OWNER_SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+  if (fromVite) return fromVite;
+  const proc = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }).process;
+  const fromNode = proc?.env?.VITE_OWNER_SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+  if (fromNode) return fromNode;
+  return 'phu.tanan59@gmail.com';
+}
+
+export const OWNER_SUPER_ADMIN_EMAIL = resolveOwnerEmail();
 
 function normEmail(email?: string): string {
   return String(email || '').trim().toLowerCase();

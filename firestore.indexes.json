@@ -1,0 +1,118 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "donViId", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "lienDoiId", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "tableName", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "donViId", "order": "ASCENDING" },
+        { "fieldPath": "tableName", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "dispatches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "recipientScope", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "dispatches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "recipientDonViIds", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "dispatches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "senderDonViId", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "dispatches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "direction", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "reports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "phamVi", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "reports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "createdBy", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "scoringRuns",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "scopeType", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "scoringRuns",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "scopeId", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "sanChoi",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "recordStatus", "order": "ASCENDING" },
+        { "fieldPath": "schoolYear", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

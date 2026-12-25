@@ -29,7 +29,18 @@ export const firebaseConfig = {
   recaptchaSiteKey: readViteEnv('VITE_FIREBASE_RECAPTCHA_SITE_KEY') || appletConfig.recaptchaSiteKey || '',
 };
 
-const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
+export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+const appInitConfig = isFirebaseConfigured
+  ? firebaseConfig
+  : {
+      ...firebaseConfig,
+      projectId: 'local-offline-placeholder',
+      apiKey: 'local-offline-placeholder',
+      authDomain: 'localhost',
+    };
+
+const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(appInitConfig);
 
 const resolvedDbId = firebaseConfig.firestoreDatabaseId?.trim();
 export const db =
@@ -117,6 +128,12 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<boolean> {
+  if (!isFirebaseConfigured) {
+    console.warn(
+      'Chưa cấu hình biến môi trường VITE_FIREBASE_API_KEY / VITE_FIREBASE_PROJECT_ID. Hệ thống đang chạy ở chế độ cục bộ (LOCAL).'
+    );
+    return false;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;

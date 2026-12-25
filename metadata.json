@@ -1,0 +1,6 @@
+{
+  "name": "Hệ thống Quản lý Công tác Đội TP Cần Thơ",
+  "description": "Hệ thống quản lý tập trung công tác Đội TNTP Hồ Chí Minh và phong trào thiếu nhi Thành phố Cần Thơ năm học 2026–2027, tích hợp bộ máy tính điểm 08 chỉ số, quy trình phê duyệt, báo cáo và trọn bộ mã nguồn Google Apps Script.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

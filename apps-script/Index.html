@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hệ thống Quản lý Công tác Đội TP Cần Thơ 2026–2027</title>
+    <?!= include('Styles'); ?>
+  </head>
+  <body>
+    <div id="loadingBar" class="loading-bar" aria-hidden="true"></div>
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <div class="app-shell">
+      <aside id="sidebar" class="sidebar" aria-label="Điều hướng chính">
+        <div class="sidebar-brand">
+          <div class="brand-mark">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <rect width="28" height="28" rx="6" fill="#1976D2" />
+              <path d="M14 5.5l2.35 5.1 5.6.62-4.15 3.8 1.15 5.48L14 17.7 9.05 20.5l1.15-5.48-4.15-3.8 5.6-.62L14 5.5z" fill="#FFFFFF" />
+            </svg>
+            <div>
+              <div class="brand-title">Công tác Đội TP Cần Thơ</div>
+              <div class="brand-sub" id="sidebarYear">Năm học 2026–2027</div>
+            </div>
+          </div>
+          <button type="button" class="sidebar-close" onclick="toggleSidebar(false)" aria-label="Đóng menu">&times;</button>
+        </div>
+
+        <nav class="nav-scroll" id="sidebarNav">
+          <div class="nav-group">Tổng quan</div>
+          <button type="button" class="nav-btn active" data-view="dashboard" onclick="openView('dashboard', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            Bảng điều khiển
+          </button>
+
+          <div class="nav-group">Tổ chức Đội</div>
+          <button type="button" class="nav-btn" data-view="DON_VI" onclick="openView('DON_VI', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>
+            Đơn vị xã, phường
+          </button>
+          <button type="button" class="nav-btn" data-view="LIEN_DOI" onclick="openView('LIEN_DOI', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5l8-2 8 2v16M9 21v-6h6v6"/></svg>
+            Danh mục Liên đội
+          </button>
+          <button type="button" class="nav-btn" data-view="TO_CHUC_DOI" onclick="openView('TO_CHUC_DOI', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Số liệu tổ chức Đội
+          </button>
+
+          <div class="nav-group">Hoạt động &amp; tham gia</div>
+          <button type="button" class="nav-btn" data-view="HOAT_DONG" onclick="openView('HOAT_DONG', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            Hoạt động Đội
+          </button>
+          <button type="button" class="nav-btn" data-view="THAM_GIA" onclick="openView('THAM_GIA', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            Tham gia định kỳ (2.1)
+          </button>
+          <button type="button" class="nav-btn" data-view="SAN_CHOI_TW" onclick="openView('SAN_CHOI_TW', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="5"/><path d="M8.5 13L7 21l5-3 5 3-1.5-8"/></svg>
+            Danh mục sân chơi TW
+          </button>
+          <button type="button" class="nav-btn" data-view="THAM_GIA_SAN_CHOI" onclick="openView('THAM_GIA_SAN_CHOI', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 6.9L12 17.6 5.7 21l1.5-6.9L2 9.3l7-.8L12 2z"/></svg>
+            Tham gia sân chơi (2.2)
+          </button>
+
+          <div class="nav-group">Giáo dục &amp; bảo vệ trẻ em</div>
+          <button type="button" class="nav-btn" data-view="REN_LUYEN" onclick="openView('REN_LUYEN', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Rèn luyện đội viên
+          </button>
+          <button type="button" class="nav-btn" data-view="HO_TRO" onclick="openView('HO_TRO', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            Chăm sóc, hỗ trợ
+          </button>
+          <button type="button" class="nav-btn" data-view="QUYEN_TRE_EM" onclick="openView('QUYEN_TRE_EM', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Quyền tham gia trẻ em
+          </button>
+          <button type="button" class="nav-btn" data-view="BAO_VE_TRE_EM" onclick="openView('BAO_VE_TRE_EM', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Bảo vệ trẻ em
+          </button>
+          <button type="button" class="nav-btn" data-view="KIEM_TRA" onclick="openView('KIEM_TRA', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            Kiểm tra &amp; khắc phục
+          </button>
+          <button type="button" class="nav-btn" data-view="DOI_MOI" onclick="openView('DOI_MOI', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            Đổi mới &amp; mô hình
+          </button>
+
+          <div class="nav-group">Đánh giá &amp; báo cáo</div>
+          <button type="button" class="nav-btn" data-view="scoring" onclick="openView('scoring', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            Tính điểm 08 chỉ số
+          </button>
+          <button type="button" class="nav-btn" data-view="reports" onclick="openView('reports', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+            Báo cáo &amp; xuất Drive
+          </button>
+
+          <div class="nav-group">Quản trị</div>
+          <button type="button" class="nav-btn" data-view="admin" onclick="openView('admin', this)" id="navAdminBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.74 0-1.25.4-1.51 1z"/></svg>
+            Quản trị &amp; hệ thống
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          Hội đồng Đội TP Cần Thơ · CSDL Google Sheets chính thức
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" class="menu-toggle" onclick="toggleSidebar(true)" aria-label="Mở menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </button>
+            <h1 id="pageTitle" class="page-title">Bảng điều khiển công tác Đội</h1>
+          </div>
+          <div class="topbar-right">
+            <div class="user-meta" id="userInfo">Đang xác thực tài khoản Google...</div>
+            <button type="button" class="btn btn-sm" onclick="refreshCurrentView()" title="Tải lại dữ liệu mới nhất">Làm mới</button>
+          </div>
+        </header>
+
+        <main id="appRoot" class="content">
+          <div class="panel">
+            <div class="skel-line" style="width:35%"></div>
+            <div class="skel-line" style="width:70%"></div>
+            <div class="skel-line" style="width:55%"></div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Modal Form chính -->
+    <div id="formModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+      <div class="modal-box lg">
+        <div class="modal-head">
+          <h3 id="formModalTitle">Nhập liệu</h3>
+          <button type="button" class="modal-close" onclick="closeModal('formModal')" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body" id="formModalBody"></div>
+        <div class="modal-foot" id="formModalFoot"></div>
+      </div>
+    </div>
+
+    <!-- Modal Xác nhận (Xóa / Khóa / Mở khóa / Lý do) -->
+    <div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-box sm">
+        <div class="modal-head">
+          <h3 id="confirmModalTitle">Xác nhận thao tác</h3>
+          <button type="button" class="modal-close" onclick="closeModal('confirmModal')" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body" id="confirmModalBody"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn" onclick="closeModal('confirmModal')">Hủy</button>
+          <button type="button" class="btn btn-primary" id="confirmModalBtn">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <?!= include('Scripts'); ?>
+  </body>
+</html>

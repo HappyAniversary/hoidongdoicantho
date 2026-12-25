@@ -1,0 +1,633 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Primitives & Tiered Identity Helpers
+    // -----------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Owner strictly requires verified Google email
+    function isOwnerEmail() {
+      return isVerified() &&
+        request.auth.token.email is string && (
+          request.auth.token.email == 'phu.tanan59@gmail.com' ||
+          request.auth.token.email.lower() == 'phu.tanan59@gmail.com'
+        );
+    }
+
+    function hasBinding() {
+      return isSignedIn() && exists(/databases/$(database)/documents/userBindings/$(request.auth.uid));
+    }
+
+    function binding() {
+      return get(/databases/$(database)/documents/userBindings/$(request.auth.uid)).data;
+    }
+
+    function isActiveBound() {
+      return hasBinding() && binding().active == true;
+    }
+
+    function isAdmin() {
+      return isOwnerEmail() || (
+        isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      ) || (
+        isActiveBound() && (
+          ('SUPER_ADMIN' in binding().roles) || ('CITY_ADMIN' in binding().roles)
+        )
+      );
+    }
+
+    function isCityReader() {
+      return isAdmin() || (
+        isActiveBound() && ('AUDITOR' in binding().roles)
+      );
+    }
+
+    function isDistrictAdmin() {
+      return isActiveBound() && ('DISTRICT_ADMIN' in binding().roles) && !isAdmin();
+    }
+
+    function isPureSchoolOwnerOf(lienDoiId) {
+      return isActiveBound() &&
+        ('SCHOOL_ADMIN' in binding().roles) &&
+        !('SUPER_ADMIN' in binding().roles) &&
+        !('CITY_ADMIN' in binding().roles) &&
+        !('DISTRICT_ADMIN' in binding().roles) &&
+        !('AUDITOR' in binding().roles) &&
+        (lienDoiId in binding().lienDoiIds);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // -----------------------------------------------------------------------
+    // Validation Blueprints
+    // -----------------------------------------------------------------------
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'role', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        (!('email' in data) || isBoundedString(data.email, 0, 200)) &&
+        (data.role in ['SUPER_ADMIN', 'CITY_ADMIN']) &&
+        isBoundedString(data.grantedBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserBinding(data) {
+      return data.keys().hasAll(['uid', 'userId', 'roles', 'donViIds', 'lienDoiIds', 'active', 'boundBy', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'userId', 'username', 'authEmail', 'roles', 'donViIds', 'lienDoiIds', 'active', 'boundBy', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.userId) &&
+        (!('username' in data) || isBoundedString(data.username, 0, 80)) &&
+        (!('authEmail' in data) || isBoundedString(data.authEmail, 0, 200)) &&
+        isBoundedStringList(data.roles, 5) &&
+        isBoundedStringList(data.donViIds, 150) &&
+        isBoundedStringList(data.lienDoiIds, 20) &&
+        data.active is bool &&
+        isBoundedString(data.boundBy, 1, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDispatch(data) {
+      return data.keys().hasAll([
+          'vanBanId', 'soKyHieu', 'trichYeu', 'loaiVanBan', 'direction', 'doKhan',
+          'ngayBanHanh', 'recipientScope', 'recipientDonViIds', 'senderDonViId',
+          'senderDonViName', 'createdByUid', 'schoolYear', 'recordStatus',
+          'payloadJson', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'vanBanId', 'soKyHieu', 'trichYeu', 'loaiVanBan', 'direction', 'doKhan',
+          'ngayBanHanh', 'recipientScope', 'recipientDonViIds', 'senderDonViId',
+          'senderDonViName', 'createdByUid', 'schoolYear', 'recordStatus',
+          'payloadJson', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.vanBanId) &&
+        isBoundedString(data.soKyHieu, 0, 80) &&
+        isBoundedString(data.trichYeu, 1, 300) &&
+        (data.loaiVanBan in ['CONG_VAN', 'KE_HOACH', 'THONG_BAO', 'BAO_CAO', 'QUYET_DINH', 'GIAY_MOI', 'KHAC']) &&
+        (data.direction in ['CITY_TO_WARD', 'WARD_TO_CITY']) &&
+        (data.doKhan in ['THUONG', 'KHAN', 'HOA_TOC']) &&
+        isBoundedString(data.ngayBanHanh, 1, 20) &&
+        (data.recipientScope in ['ALL_WARDS', 'SELECTED_WARDS', 'CITY']) &&
+        isBoundedStringList(data.recipientDonViIds, 150) &&
+        isValidId(data.senderDonViId) &&
+        isBoundedString(data.senderDonViName, 1, 200) &&
+        isValidId(data.createdByUid) &&
+        isBoundedString(data.schoolYear, 1, 20) &&
+        (data.recordStatus in ['ACTIVE', 'ARCHIVED']) &&
+        isBoundedString(data.payloadJson, 2, 100000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDispatchReceipt(data) {
+      return data.keys().hasAll(['donViId', 'donViName', 'status', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['donViId', 'donViName', 'status', 'note', 'responseUrl', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.donViId) &&
+        isBoundedString(data.donViName, 1, 200) &&
+        (data.status in ['DA_XEM', 'DA_TIEP_NHAN', 'HOAN_THANH']) &&
+        (!('note' in data) || isBoundedString(data.note, 0, 2000)) &&
+        (!('responseUrl' in data) || isBoundedString(data.responseUrl, 0, 1000)) &&
+        isBoundedString(data.updatedBy, 1, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'roles', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'ownerUid', 'username', 'authEmail', 'email', 'fullName', 'position',
+          'roles', 'donViIds', 'lienDoiIds', 'active',
+          'mustChangePassword', 'authProvisioned', 'lastLoginAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        (!('ownerUid' in data) || isValidId(data.ownerUid)) &&
+        (!('username' in data) || isBoundedString(data.username, 0, 80)) &&
+        (!('authEmail' in data) || isBoundedString(data.authEmail, 0, 200)) &&
+        (!('email' in data) || isBoundedString(data.email, 0, 200)) &&
+        isBoundedString(data.fullName, 1, 200) &&
+        (!('position' in data) || isBoundedString(data.position, 0, 200)) &&
+        isBoundedStringList(data.roles, 5) &&
+        (!('donViIds' in data) || isBoundedStringList(data.donViIds, 150)) &&
+        (!('lienDoiIds' in data) || isBoundedStringList(data.lienDoiIds, 20)) &&
+        data.active is bool &&
+        (!('mustChangePassword' in data) || data.mustChangePassword is bool) &&
+        (!('authProvisioned' in data) || data.authProvisioned is bool) &&
+        (!('lastLoginAt' in data) || isBoundedString(data.lastLoginAt, 0, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDonVi(data) {
+      return data.keys().hasAll(['donViId', 'maDonVi', 'tenDonVi', 'loaiDonVi', 'recordStatus', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'donViId', 'maDonVi', 'tenDonVi', 'loaiDonVi', 'parentId',
+          'soLienDoiKeHoach', 'recordStatus', 'ghiChu', 'payloadJson',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isValidId(data.donViId) &&
+        isBoundedString(data.maDonVi, 1, 64) &&
+        isBoundedString(data.tenDonVi, 1, 200) &&
+        (data.loaiDonVi in ['THANH_PHO', 'PHUONG', 'XA']) &&
+        (!('parentId' in data) || isBoundedString(data.parentId, 0, 128)) &&
+        (!('soLienDoiKeHoach' in data) || data.soLienDoiKeHoach is number) &&
+        (data.recordStatus in ['ACTIVE', 'INACTIVE', 'MERGED', 'ARCHIVED']) &&
+        (!('ghiChu' in data) || isBoundedString(data.ghiChu, 0, 1000)) &&
+        (!('payloadJson' in data) || isBoundedString(data.payloadJson, 0, 10000)) &&
+        (!('updatedBy' in data) || isBoundedString(data.updatedBy, 0, 128)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLienDoi(data) {
+      return data.keys().hasAll(['lienDoiId', 'maLienDoi', 'donViId', 'tenLienDoi', 'capHoc', 'recordStatus', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'lienDoiId', 'maLienDoi', 'donViId', 'tenLienDoi', 'tenTruong',
+          'capHoc', 'tongSoHocSinh', 'tongSoThieuNhi', 'recordStatus',
+          'payloadJson', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidId(data.lienDoiId) &&
+        isBoundedString(data.maLienDoi, 1, 64) &&
+        isValidId(data.donViId) &&
+        isBoundedString(data.tenLienDoi, 1, 240) &&
+        (!('tenTruong' in data) || isBoundedString(data.tenTruong, 0, 240)) &&
+        (data.capHoc in ['TIEU_HOC', 'THCS', 'LIEN_CAP']) &&
+        (!('tongSoHocSinh' in data) || data.tongSoHocSinh is number) &&
+        (!('tongSoThieuNhi' in data) || data.tongSoThieuNhi is number) &&
+        (data.recordStatus in ['ACTIVE', 'INACTIVE', 'MERGED', 'ARCHIVED']) &&
+        (!('payloadJson' in data) || isBoundedString(data.payloadJson, 0, 10000)) &&
+        (!('updatedBy' in data) || isBoundedString(data.updatedBy, 0, 128)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSanChoi(data) {
+      return data.keys().hasAll(['sanChoiId', 'tenSanChoi', 'schoolYear', 'recordStatus', 'updatedAt']) &&
+        data.keys().hasOnly(['sanChoiId', 'maSanChoi', 'tenSanChoi', 'schoolYear', 'recordStatus', 'payloadJson', 'updatedAt']) &&
+        isValidId(data.sanChoiId) &&
+        (!('maSanChoi' in data) || isBoundedString(data.maSanChoi, 0, 64)) &&
+        isBoundedString(data.tenSanChoi, 1, 300) &&
+        isBoundedString(data.schoolYear, 1, 20) &&
+        (data.recordStatus in ['ACTIVE', 'INACTIVE', 'MERGED', 'ARCHIVED']) &&
+        (!('payloadJson' in data) || isBoundedString(data.payloadJson, 0, 10000)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidModuleRecord(data) {
+      return data.keys().hasAll([
+          'recordId', 'tableName', 'lienDoiId', 'donViId', 'ownerUid',
+          'schoolYear', 'status', 'recordStatus', 'payloadJson', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'recordId', 'tableName', 'lienDoiId', 'donViId', 'ownerUid',
+          'schoolYear', 'status', 'recordStatus', 'summary', 'payloadJson',
+          'version', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.recordId) &&
+        (data.tableName in [
+          'TO_CHUC_DOI', 'HOAT_DONG', 'THAM_GIA', 'THAM_GIA_SAN_CHOI',
+          'REN_LUYEN', 'HO_TRO', 'QUYEN_TRE_EM', 'BAO_VE_TRE_EM',
+          'KIEM_TRA', 'DOI_MOI'
+        ]) &&
+        isValidId(data.lienDoiId) &&
+        isValidId(data.donViId) &&
+        isValidId(data.ownerUid) &&
+        isBoundedString(data.schoolYear, 9, 20) &&
+        data.schoolYear.matches('^[0-9]{4}-[0-9]{4}$') &&
+        (data.status in ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_REVISION', 'APPROVED', 'LOCKED']) &&
+        (data.recordStatus in ['ACTIVE', 'INACTIVE', 'MERGED', 'ARCHIVED']) &&
+        (!('summary' in data) || isBoundedString(data.summary, 0, 2000)) &&
+        isBoundedString(data.payloadJson, 2, 100000) &&
+        (!('version' in data) || data.version is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScoringRun(data) {
+      return data.keys().hasAll(['runId', 'scopeType', 'scopeId', 'schoolYear', 'totalScore', 'payloadJson', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['runId', 'scopeType', 'scopeId', 'schoolYear', 'totalScore', 'payloadJson', 'createdBy', 'createdAt']) &&
+        isValidId(data.runId) &&
+        (data.scopeType in ['LIEN_DOI', 'XA_PHUONG', 'THANH_PHO']) &&
+        isValidId(data.scopeId) &&
+        isBoundedString(data.schoolYear, 1, 20) &&
+        data.totalScore is number &&
+        isBoundedString(data.payloadJson, 2, 200000) &&
+        isBoundedString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReportDoc(data) {
+      return data.keys().hasAll(['baoCaoId', 'title', 'loaiBaoCao', 'phamVi', 'schoolYear', 'payloadJson', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['baoCaoId', 'title', 'loaiBaoCao', 'phamVi', 'schoolYear', 'payloadJson', 'createdBy', 'createdAt']) &&
+        isValidId(data.baoCaoId) &&
+        isBoundedString(data.title, 1, 300) &&
+        isBoundedString(data.loaiBaoCao, 1, 64) &&
+        (data.phamVi in ['LIEN_DOI', 'XA_PHUONG', 'THANH_PHO']) &&
+        isBoundedString(data.schoolYear, 1, 20) &&
+        isBoundedString(data.payloadJson, 2, 200000) &&
+        isBoundedString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['logId', 'userId', 'action', 'tableName', 'recordId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'userId', 'action', 'tableName', 'recordId', 'summary', 'createdAt']) &&
+        isValidId(data.logId) &&
+        isValidId(data.userId) &&
+        (data.action in [
+          'CREATE', 'UPDATE', 'DELETE', 'ARCHIVE', 'APPROVE', 'LOCK', 'UNLOCK', 'SYNC',
+          'SUBMIT', 'REVIEW', 'REQUEST_REVISION', 'SCORE_DRY_RUN', 'SCORE_LOCK',
+          'EXPORT', 'BACKUP', 'RESTORE', 'ACCESS_DENIED', 'CONFIG_UPDATE', 'RUN_TESTS'
+        ]) &&
+        isBoundedString(data.tableName, 1, 64) &&
+        isBoundedString(data.recordId, 1, 128) &&
+        isBoundedString(data.summary, 1, 1000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.keys().hasAll(['configId', 'key', 'value', 'isOfficial', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['configId', 'key', 'value', 'isOfficial', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.configId) &&
+        isBoundedString(data.key, 1, 100) &&
+        isBoundedString(data.value, 0, 20000) &&
+        data.isOfficial is bool &&
+        isBoundedString(data.updatedBy, 1, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    // -----------------------------------------------------------------------
+    // Collections
+    // -----------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwnerEmail() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isOwnerEmail();
+      allow create: if isValidId(uid) && isOwnerEmail() && isValidAdminGrant(incoming()) &&
+        incoming().uid == uid &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isOwnerEmail() && isValidAdminGrant(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email']);
+      allow delete: if isValidId(uid) && isOwnerEmail();
+    }
+
+    match /userBindings/{uid} {
+      allow get: if isValidId(uid) && (isOwnerEmail() || isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isOwnerEmail() || isAdmin();
+      allow create: if isValidId(uid) && isValidUserBinding(incoming()) &&
+        incoming().uid == uid &&
+        incoming().boundBy == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isOwnerEmail() || (
+            isAdmin() &&
+            !('SUPER_ADMIN' in incoming().roles) &&
+            !('CITY_ADMIN' in incoming().roles)
+          )
+        );
+      allow update: if isValidId(uid) && isValidUserBinding(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().userId == existing().userId &&
+        incoming().boundBy == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isOwnerEmail() || (
+            isAdmin() &&
+            !('SUPER_ADMIN' in existing().roles) &&
+            !('CITY_ADMIN' in existing().roles) &&
+            !('SUPER_ADMIN' in incoming().roles) &&
+            !('CITY_ADMIN' in incoming().roles)
+          )
+        );
+      allow delete: if isValidId(uid) && isOwnerEmail();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        isAdmin() || (isActiveBound() && binding().userId == userId)
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().userId == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isOwnerEmail() || (
+            isAdmin() &&
+            !('SUPER_ADMIN' in incoming().roles) &&
+            !('CITY_ADMIN' in incoming().roles)
+          )
+        );
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isOwnerEmail() || (
+            isAdmin() &&
+            !('SUPER_ADMIN' in existing().roles) &&
+            !('CITY_ADMIN' in existing().roles) &&
+            !('SUPER_ADMIN' in incoming().roles) &&
+            !('CITY_ADMIN' in incoming().roles)
+          ) || (
+            isActiveBound() &&
+            binding().userId == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mustChangePassword', 'lastLoginAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isOwnerEmail();
+    }
+
+    match /donVi/{donViId} {
+      allow get: if isValidId(donViId) && (isOwnerEmail() || isActiveBound());
+      allow list: if isOwnerEmail() || isActiveBound();
+      allow create: if isValidId(donViId) && isAdmin() && isValidDonVi(incoming()) &&
+        incoming().donViId == donViId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(donViId) && isAdmin() && isValidDonVi(incoming()) &&
+        incoming().donViId == existing().donViId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'maDonVi', 'tenDonVi', 'loaiDonVi', 'parentId', 'soLienDoiKeHoach',
+          'recordStatus', 'ghiChu', 'payloadJson', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(donViId) && isOwnerEmail();
+    }
+
+    match /lienDoi/{lienDoiId} {
+      allow get: if isValidId(lienDoiId) && (isOwnerEmail() || isActiveBound());
+      allow list: if isOwnerEmail() || isActiveBound();
+      allow create: if isValidId(lienDoiId) && isAdmin() && isValidLienDoi(incoming()) &&
+        incoming().lienDoiId == lienDoiId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(lienDoiId) && isAdmin() && isValidLienDoi(incoming()) &&
+        incoming().lienDoiId == existing().lienDoiId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'maLienDoi', 'donViId', 'tenLienDoi', 'tenTruong', 'capHoc',
+          'tongSoHocSinh', 'tongSoThieuNhi', 'recordStatus', 'payloadJson',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(lienDoiId) && isOwnerEmail();
+    }
+
+    match /sanChoi/{sanChoiId} {
+      allow get: if isValidId(sanChoiId) && (isOwnerEmail() || isActiveBound());
+      allow list: if isOwnerEmail() || isActiveBound();
+      allow create: if isValidId(sanChoiId) && isAdmin() && isValidSanChoi(incoming()) &&
+        incoming().sanChoiId == sanChoiId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sanChoiId) && isAdmin() && isValidSanChoi(incoming()) &&
+        incoming().sanChoiId == existing().sanChoiId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(sanChoiId) && isOwnerEmail();
+    }
+
+    match /records/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isCityReader() ||
+        (isDistrictAdmin() && existing().donViId in binding().donViIds) ||
+        (isActiveBound() && existing().lienDoiId in binding().lienDoiIds)
+      );
+      allow list: if isCityReader() ||
+        (isDistrictAdmin() && resource.data.donViId in binding().donViIds) ||
+        (isActiveBound() && resource.data.lienDoiId in binding().lienDoiIds);
+      // School-only data entry enforced server-side (Owner allowed only during initial migration)
+      allow create: if isValidId(recordId) && isValidModuleRecord(incoming()) &&
+        incoming().recordId == recordId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isPureSchoolOwnerOf(incoming().lienDoiId) && incoming().status in ['DRAFT', 'SUBMITTED']) ||
+          isOwnerEmail()
+        );
+      allow update: if isValidId(recordId) && isValidModuleRecord(incoming()) &&
+        incoming().recordId == existing().recordId &&
+        incoming().tableName == existing().tableName &&
+        incoming().lienDoiId == existing().lienDoiId &&
+        incoming().donViId == existing().donViId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isPureSchoolOwnerOf(existing().lienDoiId) &&
+            !(existing().status in ['APPROVED', 'LOCKED']) &&
+            (incoming().status in ['DRAFT', 'SUBMITTED']) &&
+            incoming().ownerUid == existing().ownerUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'summary', 'payloadJson', 'status', 'recordStatus', 'version', 'updatedAt'
+            ])
+          ) || (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'summary', 'payloadJson', 'status', 'recordStatus', 'version', 'updatedAt'
+            ])
+          ) || (
+            isDistrictAdmin() &&
+            existing().donViId in binding().donViIds &&
+            existing().status != 'LOCKED' &&
+            (incoming().status in ['UNDER_REVIEW', 'NEED_REVISION', 'APPROVED']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'summary', 'payloadJson', 'status', 'version', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(recordId) && isOwnerEmail();
+    }
+
+    match /scoringRuns/{runId} {
+      allow get: if isValidId(runId) && (isOwnerEmail() || isActiveBound());
+      allow list: if isOwnerEmail() || isActiveBound();
+      allow create: if isValidId(runId) && isAdmin() && isValidScoringRun(incoming()) &&
+        incoming().runId == runId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(runId) && isAdmin() && isValidScoringRun(incoming()) &&
+        incoming().runId == existing().runId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['totalScore', 'payloadJson']);
+      allow delete: if isValidId(runId) && isOwnerEmail();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwnerEmail() || isActiveBound());
+      allow list: if isOwnerEmail() || isActiveBound();
+      allow create: if isValidId(reportId) && (isOwnerEmail() || isActiveBound()) && isValidReportDoc(incoming()) &&
+        incoming().baoCaoId == reportId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidReportDoc(incoming()) &&
+        incoming().baoCaoId == existing().baoCaoId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'payloadJson']);
+      allow delete: if isValidId(reportId) && isOwnerEmail();
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && (isOwnerEmail() || isActiveBound()) && isValidAuditLog(incoming()) &&
+        incoming().logId == logId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId) && (isOwnerEmail() || isActiveBound());
+      allow list: if isOwnerEmail() || isActiveBound();
+      allow create: if isValidId(configId) && isAdmin() && isValidSystemConfig(incoming()) &&
+        incoming().configId == configId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) && isAdmin() && isValidSystemConfig(incoming()) &&
+        incoming().configId == existing().configId &&
+        incoming().key == existing().key &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['value', 'isOfficial', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(configId) && isOwnerEmail();
+    }
+
+    match /dispatches/{dispatchId} {
+      allow get: if isValidId(dispatchId) && (
+        isCityReader() || (
+          isDistrictAdmin() && (
+            existing().senderDonViId in binding().donViIds ||
+            existing().recipientScope == 'ALL_WARDS' ||
+            existing().recipientDonViIds.hasAny(binding().donViIds)
+          )
+        )
+      );
+      allow list: if isCityReader() || (
+        isDistrictAdmin() && (
+          resource.data.senderDonViId in binding().donViIds ||
+          resource.data.recipientScope == 'ALL_WARDS' ||
+          resource.data.recipientDonViIds.hasAny(binding().donViIds)
+        )
+      );
+      allow create: if isValidId(dispatchId) && isValidDispatch(incoming()) &&
+        incoming().vanBanId == dispatchId &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().direction == 'CITY_TO_WARD' && incoming().senderDonViId == 'DV-TPCT') ||
+          (isDistrictAdmin() && incoming().direction == 'WARD_TO_CITY' && incoming().senderDonViId in binding().donViIds && incoming().recipientScope == 'CITY')
+        );
+      allow update: if isValidId(dispatchId) && isValidDispatch(incoming()) &&
+        incoming().vanBanId == existing().vanBanId &&
+        incoming().direction == existing().direction &&
+        incoming().senderDonViId == existing().senderDonViId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isDistrictAdmin() && existing().senderDonViId in binding().donViIds)
+        );
+      allow delete: if isValidId(dispatchId) && isOwnerEmail();
+
+      match /receipts/{receiptId} {
+        allow get: if isValidId(dispatchId) && isValidId(receiptId) && (
+          isCityReader() ||
+          (isDistrictAdmin() && (
+            receiptId in binding().donViIds ||
+            get(/databases/$(database)/documents/dispatches/$(dispatchId)).data.senderDonViId in binding().donViIds
+          ))
+        );
+        allow list: if isValidId(dispatchId) && (
+          isCityReader() ||
+          (isDistrictAdmin() && (
+            resource.data.donViId in binding().donViIds ||
+            get(/databases/$(database)/documents/dispatches/$(dispatchId)).data.senderDonViId in binding().donViIds
+          ))
+        );
+        allow create: if isValidId(dispatchId) && isValidId(receiptId) &&
+          isValidDispatchReceipt(incoming()) &&
+          incoming().donViId == receiptId &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().updatedAt == request.time && (
+            (isAdmin() && receiptId == 'DV-TPCT') ||
+            (isDistrictAdmin() && receiptId in binding().donViIds)
+          );
+        allow update: if isValidId(dispatchId) && isValidId(receiptId) &&
+          isValidDispatchReceipt(incoming()) &&
+          incoming().donViId == existing().donViId &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().updatedAt == request.time && (
+            (isAdmin() && receiptId == 'DV-TPCT') ||
+            (isDistrictAdmin() && receiptId in binding().donViIds)
+          );
+        allow delete: if isValidId(dispatchId) && isValidId(receiptId) && isOwnerEmail();
+      }
+    }
+  }
+}

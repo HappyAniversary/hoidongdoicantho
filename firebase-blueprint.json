@@ -1,0 +1,626 @@
+{
+  "entities": {
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted registry mapping a Firebase Auth UID to city-level administrator privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "CITY_ADMIN"]
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "grantedBy", "createdAt"]
+    },
+    "UserBinding": {
+      "title": "UserBinding",
+      "description": "Trusted server-authoritative RBAC binding mapping a Firebase Auth UID to an application user profile and scope.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "authEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "roles": {
+          "type": "array",
+          "description": "Bounded role codes (max 5)."
+        },
+        "donViIds": {
+          "type": "array",
+          "description": "Bounded assigned ward IDs (max 150)."
+        },
+        "lienDoiIds": {
+          "type": "array",
+          "description": "Bounded assigned Lien Doi IDs (max 20)."
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "boundBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "userId", "roles", "donViIds", "lienDoiIds", "active", "boundBy", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Application user account metadata with PII isolated to owner, admins, and self.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "authEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "position": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "roles": {
+          "type": "array",
+          "description": "Bounded role codes (max 5)."
+        },
+        "donViIds": {
+          "type": "array",
+          "description": "Bounded assigned ward IDs (max 150)."
+        },
+        "lienDoiIds": {
+          "type": "array",
+          "description": "Bounded assigned Lien Doi IDs (max 20)."
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "mustChangePassword": {
+          "type": "boolean"
+        },
+        "authProvisioned": {
+          "type": "boolean"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "fullName", "roles", "active", "createdAt", "updatedAt"]
+    },
+    "DonVi": {
+      "title": "DonVi",
+      "description": "Administrative unit (City, Ward, Commune).",
+      "type": "object",
+      "properties": {
+        "donViId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "maDonVi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "tenDonVi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "loaiDonVi": {
+          "type": "string",
+          "enum": ["THANH_PHO", "PHUONG", "XA"]
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "soLienDoiKeHoach": {
+          "type": "number"
+        },
+        "recordStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE", "MERGED", "ARCHIVED"]
+        },
+        "ghiChu": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["donViId", "maDonVi", "tenDonVi", "loaiDonVi", "recordStatus", "updatedAt"]
+    },
+    "LienDoi": {
+      "title": "LienDoi",
+      "description": "School Young Pioneer detachment (Lien doi) directory entry.",
+      "type": "object",
+      "properties": {
+        "lienDoiId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "maLienDoi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "donViId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tenLienDoi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "tenTruong": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "capHoc": {
+          "type": "string",
+          "enum": ["TIEU_HOC", "THCS", "LIEN_CAP"]
+        },
+        "tongSoHocSinh": {
+          "type": "number"
+        },
+        "tongSoThieuNhi": {
+          "type": "number"
+        },
+        "recordStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE", "MERGED", "ARCHIVED"]
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["lienDoiId", "maLienDoi", "donViId", "tenLienDoi", "capHoc", "recordStatus", "updatedAt"]
+    },
+    "SanChoi": {
+      "title": "SanChoi",
+      "description": "Central Young Pioneer playground catalog item.",
+      "type": "object",
+      "properties": {
+        "sanChoiId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "maSanChoi": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tenSanChoi": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "schoolYear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "recordStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE", "MERGED", "ARCHIVED"]
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sanChoiId", "tenSanChoi", "schoolYear", "recordStatus", "updatedAt"]
+    },
+    "ModuleRecord": {
+      "title": "ModuleRecord",
+      "description": "Business record submitted strictly by its owning Lien doi account across all operational modules.",
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tableName": {
+          "type": "string",
+          "enum": [
+            "TO_CHUC_DOI",
+            "HOAT_DONG",
+            "THAM_GIA",
+            "THAM_GIA_SAN_CHOI",
+            "REN_LUYEN",
+            "HO_TRO",
+            "QUYEN_TRE_EM",
+            "BAO_VE_TRE_EM",
+            "KIEM_TRA",
+            "DOI_MOI"
+          ]
+        },
+        "lienDoiId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "donViId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolYear": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{4}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "NEED_REVISION", "APPROVED", "LOCKED"]
+        },
+        "recordStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "INACTIVE", "MERGED", "ARCHIVED"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "version": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recordId", "tableName", "lienDoiId", "donViId", "ownerUid", "schoolYear", "status", "recordStatus", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "ScoringRun": {
+      "title": "ScoringRun",
+      "description": "Computed 8-indicator scoring snapshot.",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scopeType": {
+          "type": "string",
+          "enum": ["LIEN_DOI", "XA_PHUONG", "THANH_PHO"]
+        },
+        "scopeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolYear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "totalScore": {
+          "type": "number"
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["runId", "scopeType", "scopeId", "schoolYear", "totalScore", "payloadJson", "createdBy", "createdAt"]
+    },
+    "ReportDoc": {
+      "title": "ReportDoc",
+      "description": "Saved summary/annual report document.",
+      "type": "object",
+      "properties": {
+        "baoCaoId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "loaiBaoCao": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "phamVi": {
+          "type": "string",
+          "enum": ["LIEN_DOI", "XA_PHUONG", "THANH_PHO"]
+        },
+        "schoolYear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "payloadJson": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["baoCaoId", "title", "loaiBaoCao", "phamVi", "schoolYear", "payloadJson", "createdBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only security and data audit trail.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["CREATE", "UPDATE", "DELETE", "ARCHIVE", "APPROVE", "LOCK", "UNLOCK", "SYNC", "SUBMIT", "REVIEW", "REQUEST_REVISION", "SCORE_DRY_RUN", "SCORE_LOCK", "EXPORT", "BACKUP", "RESTORE", "ACCESS_DENIED", "CONFIG_UPDATE", "RUN_TESTS"]
+        },
+        "tableName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "recordId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "userId", "action", "tableName", "recordId", "summary", "createdAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "System configuration key-value entry and bootstrap sentinels.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "isOfficial": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["configId", "key", "value", "isOfficial", "updatedBy", "updatedAt"]
+    },
+    "Dispatch": {
+      "title": "Dispatch",
+      "description": "Official document/dispatch exchanged between City Youth Pioneer Council and 103 wards/communes.",
+      "type": "object",
+      "properties": {
+        "vanBanId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "soKyHieu": { "type": "string", "maxLength": 80 },
+        "trichYeu": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "loaiVanBan": { "type": "string", "enum": ["CONG_VAN", "KE_HOACH", "THONG_BAO", "BAO_CAO", "QUYET_DINH", "GIAY_MOI", "KHAC"] },
+        "direction": { "type": "string", "enum": ["CITY_TO_WARD", "WARD_TO_CITY"] },
+        "doKhan": { "type": "string", "enum": ["THUONG", "KHAN", "HOA_TOC"] },
+        "ngayBanHanh": { "type": "string", "maxLength": 20 },
+        "recipientScope": { "type": "string", "enum": ["ALL_WARDS", "SELECTED_WARDS", "CITY"] },
+        "recipientDonViIds": { "type": "array", "description": "Bounded recipient ward IDs (max 150)." },
+        "senderDonViId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderDonViName": { "type": "string", "maxLength": 200 },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolYear": { "type": "string", "maxLength": 20 },
+        "recordStatus": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "payloadJson": { "type": "string", "maxLength": 100000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vanBanId", "soKyHieu", "trichYeu", "loaiVanBan", "direction", "doKhan", "ngayBanHanh", "recipientScope", "recipientDonViIds", "senderDonViId", "senderDonViName", "createdByUid", "schoolYear", "recordStatus", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "DispatchReceipt": {
+      "title": "DispatchReceipt",
+      "description": "Acknowledgement/completion receipt for a dispatch by a ward or city office.",
+      "type": "object",
+      "properties": {
+        "donViId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "donViName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["DA_XEM", "DA_TIEP_NHAN", "HOAN_THANH"] },
+        "note": { "type": "string", "maxLength": 2000 },
+        "responseUrl": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["donViId", "donViName", "status", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Owner-controlled administrator role registry."
+    },
+    "/userBindings/{uid}": {
+      "schema": { "$ref": "#/entities/UserBinding" },
+      "description": "Trusted UID-to-profile RBAC binding written exclusively by owner/admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User account directory with strict PII protection."
+    },
+    "/donVi/{donViId}": {
+      "schema": { "$ref": "#/entities/DonVi" },
+      "description": "Administrative ward and city unit directory."
+    },
+    "/lienDoi/{lienDoiId}": {
+      "schema": { "$ref": "#/entities/LienDoi" },
+      "description": "School Lien doi directory."
+    },
+    "/sanChoi/{sanChoiId}": {
+      "schema": { "$ref": "#/entities/SanChoi" },
+      "description": "Central playground definitions."
+    },
+    "/records/{recordId}": {
+      "schema": { "$ref": "#/entities/ModuleRecord" },
+      "description": "Operational records strictly writable by owning SCHOOL_ADMIN accounts."
+    },
+    "/scoringRuns/{runId}": {
+      "schema": { "$ref": "#/entities/ScoringRun" },
+      "description": "Saved 8-indicator scoring calculation snapshots."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReportDoc" },
+      "description": "Generated summary and annual reports."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "System-level configuration and bootstrap markers."
+    },
+    "/dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/Dispatch" },
+      "description": "Official dispatches exchanged between City and 103 wards/communes."
+    },
+    "/dispatches/{dispatchId}/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/DispatchReceipt" },
+      "description": "Per-unit acknowledgement and completion receipts for each dispatch."
+    }
+  }
+}

@@ -1,0 +1,2049 @@
+<script>
+  // =========================================================================
+  // TRẠNG THÁI ỨNG DỤNG (KHÔNG DÙNG DỮ LIỆU GIẢ — ĐỌC/GHI TRỰC TIẾP TỪ BACKEND)
+  // =========================================================================
+  var STATE = {
+    boot: null,
+    view: 'dashboard',
+    adminTab: 'users',
+    scoringTab: 'detail',
+    tableCache: {},
+    playgrounds: [],
+    lastScore: null,
+    pendingCalls: 0,
+    confirmCallback: null,
+    filters: { status: 'ALL', donViId: 'ALL', q: '' }
+  };
+
+  var STATUS_LABELS = {
+    DRAFT: 'Nháp',
+    SUBMITTED: 'Đã nộp',
+    UNDER_REVIEW: 'Đang kiểm tra',
+    NEED_REVISION: 'Yêu cầu bổ sung',
+    APPROVED: 'Đã duyệt',
+    LOCKED: 'Đã khóa'
+  };
+
+  var STATUS_CLASS = {
+    DRAFT: 'st-draft',
+    SUBMITTED: 'st-submitted',
+    UNDER_REVIEW: 'st-review',
+    NEED_REVISION: 'st-revision',
+    APPROVED: 'st-approved',
+    LOCKED: 'st-locked'
+  };
+
+  var ROLE_LABELS = {
+    SUPER_ADMIN: 'Quản trị tối cao',
+    CITY_ADMIN: 'Hội đồng Đội TP',
+    DISTRICT_ADMIN: 'Hội đồng Đội xã/phường',
+    SCHOOL_ADMIN: 'GV Tổng phụ trách',
+    AUDITOR: 'Cán bộ kiểm tra'
+  };
+
+  var REPORT_TYPES = [
+    { code: 'DAU_NAM', label: 'Báo cáo đầu năm học' },
+    { code: 'GIUA_NAM', label: 'Báo cáo giữa năm học' },
+    { code: 'SO_KET_HK1', label: 'Báo cáo sơ kết học kỳ I' },
+    { code: 'TONG_KET_NAM', label: 'Báo cáo tổng kết năm học' },
+    { code: 'CHUYEN_DE', label: 'Báo cáo chuyên đề công tác Đội' },
+    { code: 'TONG_HOP_XA_PHUONG', label: 'Báo cáo tổng hợp cấp xã/phường' },
+    { code: 'TONG_HOP_THANH_PHO', label: 'Báo cáo tổng hợp toàn thành phố' },
+    { code: 'BANG_DIEM_8_CHI_SO', label: 'Bảng điểm tổng hợp 08 chỉ số' },
+    { code: 'THONG_KE_THI_DUA', label: 'Thống kê thi đua (chưa gán ngưỡng xếp loại)' }
+  ];
+
+  // Định nghĩa biểu mẫu & cột hiển thị cho từng bảng nghiệp vụ (khớp 100% Validation.gs)
+  var MODULE_META = {
+    DON_VI: {
+      title: 'Quản lý đơn vị xã, phường',
+      pk: 'donViId',
+      subtitle: 'Danh mục đơn vị hành chính cấp xã/phường và thành phố. Hỗ trợ sáp nhập giữ nguyên lịch sử.',
+      isWorkflow: false,
+      columns: [
+        { k: 'maDonVi', l: 'Mã đơn vị', mono: true },
+        { k: 'tenDonVi', l: 'Tên đơn vị' },
+        { k: 'loaiDonVi', l: 'Loại' },
+        { k: 'soLienDoiKeHoach', l: 'LĐ kế hoạch', num: true },
+        { k: 'nguoiPhuTrach', l: 'Người phụ trách' },
+        { k: 'recordStatus', l: 'Hiệu lực' }
+      ],
+      fields: [
+        { name: 'maDonVi', label: 'Mã đơn vị', type: 'text', required: true },
+        { name: 'tenDonVi', label: 'Tên đơn vị', type: 'text', required: true },
+        { name: 'loaiDonVi', label: 'Loại đơn vị', type: 'select', required: true, options: ['PHUONG', 'XA', 'THANH_PHO'] },
+        { name: 'soLienDoiKeHoach', label: 'Số Liên đội kế hoạch', type: 'number', required: true, def: 0 },
+        { name: 'parentId', label: 'Đơn vị cấp trên', type: 'text', def: 'DV-TPCT' },
+        { name: 'ngayHieuLuc', label: 'Ngày hiệu lực (YYYY-MM-DD)', type: 'date', def: '2026-09-01' },
+        { name: 'nguoiPhuTrach', label: 'Người phụ trách', type: 'text' },
+        { name: 'emailLienHe', label: 'Email liên hệ', type: 'email' },
+        { name: 'diaChi', label: 'Địa chỉ', type: 'text', full: true },
+        { name: 'ghiChu', label: 'Ghi chú', type: 'textarea', full: true }
+      ]
+    },
+    LIEN_DOI: {
+      title: 'Danh mục Liên đội',
+      pk: 'lienDoiId',
+      subtitle: 'Mỗi Liên đội có mã bất biến riêng. Số liệu thiếu nhi dùng làm mẫu số chung cho các chỉ số.',
+      isWorkflow: false,
+      columns: [
+        { k: 'maLienDoi', l: 'Mã LĐ', mono: true },
+        { k: 'tenLienDoi', l: 'Tên Liên đội' },
+        { k: 'donViId', l: 'Đơn vị', lookup: 'donVi' },
+        { k: 'capHoc', l: 'Cấp học' },
+        { k: 'tongSoThieuNhi', l: 'Thiếu nhi', num: true },
+        { k: 'giaoVienTPT', l: 'GV Tổng phụ trách' },
+        { k: 'recordStatus', l: 'Hiệu lực' }
+      ],
+      fields: [
+        { name: 'maLienDoi', label: 'Mã Liên đội', type: 'text', required: true },
+        { name: 'donViId', label: 'Xã/phường trực thuộc', type: 'donVi', required: true },
+        { name: 'tenLienDoi', label: 'Tên Liên đội', type: 'text', required: true },
+        { name: 'tenTruong', label: 'Tên trường', type: 'text', required: true },
+        { name: 'capHoc', label: 'Cấp học', type: 'select', required: true, options: ['TIEU_HOC', 'THCS', 'LIEN_CAP'] },
+        { name: 'tongSoHocSinh', label: 'Tổng số học sinh', type: 'number', required: true, def: 0 },
+        { name: 'tongSoThieuNhi', label: 'Tổng số thiếu nhi', type: 'number', required: true, def: 0 },
+        { name: 'tongSoDoiVien', label: 'Tổng số đội viên', type: 'number', def: 0 },
+        { name: 'tongSoSaoNhiDong', label: 'Tổng số sao nhi đồng', type: 'number', def: 0 },
+        { name: 'soChiDoi', label: 'Số Chi đội', type: 'number', def: 0 },
+        { name: 'soLopNhiDong', label: 'Số lớp nhi đồng', type: 'number', def: 0 },
+        { name: 'hieuTruong', label: 'Hiệu trưởng', type: 'text' },
+        { name: 'giaoVienTPT', label: 'GV Tổng phụ trách', type: 'text' },
+        { name: 'emailTPT', label: 'Email GV TPT', type: 'email' },
+        { name: 'coChiBoDang', label: 'Có Chi bộ Đảng', type: 'checkbox' },
+        { name: 'datChuanLienDoi', label: 'Đạt chuẩn Liên đội', type: 'checkbox' }
+      ]
+    },
+    TO_CHUC_DOI: {
+      title: 'Số liệu tổ chức Đội',
+      pk: 'toChucId',
+      subtitle: 'Phục vụ Chỉ số 1 (1.2, 1.3), Chỉ số 6 (6.1) và Chỉ số 7 (7.1, 7.2). Nhập một lần, tổng hợp tự động.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'kyBaoCao', l: 'Kỳ' },
+        { k: 'soChiDoi', l: 'Chi đội', num: true },
+        { k: 'soChiDoiManh', l: 'Chi đội mạnh', num: true },
+        { k: 'soDoiVien', l: 'Đội viên', num: true },
+        { k: 'soNhiDong', l: 'Nhi đồng', num: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'soChiDoi', label: 'Tổng số Chi đội', type: 'number', required: true, def: 0 },
+        { name: 'soChiDoiManh', label: 'Số Chi đội mạnh', type: 'number', required: true, def: 0 },
+        { name: 'soLopNhiDong', label: 'Số lớp nhi đồng', type: 'number', required: true, def: 0 },
+        { name: 'soDoiVien', label: 'Số đội viên', type: 'number', required: true, def: 0 },
+        { name: 'soNhiDong', label: 'Số nhi đồng', type: 'number', required: true, def: 0 },
+        { name: 'soDoiVienMoiKetNap', label: 'Đội viên mới kết nạp', type: 'number', def: 0 },
+        { name: 'coGVTPTChuyenTrach', label: 'Có GV TPT chuyên trách', type: 'checkbox' },
+        { name: 'gvtptDatChuanTrinhDo', label: 'GV TPT đạt chuẩn trình độ', type: 'checkbox' },
+        { name: 'coPhongDoi', label: 'Có phòng Đội', type: 'checkbox' },
+        { name: 'coCoDoiTrongDoiDayDu', label: 'Cờ, trống Đội đầy đủ', type: 'checkbox' },
+        { name: 'ghiChu', label: 'Ghi chú', type: 'textarea', full: true }
+      ]
+    },
+    HOAT_DONG: {
+      title: 'Quản lý hoạt động Đội',
+      pk: 'hoatDongId',
+      subtitle: 'Ghi nhận hoạt động và đường dẫn minh chứng phục vụ tiêu chí 6.2.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'tenHoatDong', l: 'Tên hoạt động' },
+        { k: 'nhomHoatDong', l: 'Nhóm' },
+        { k: 'ngayBatDau', l: 'Bắt đầu', mono: true },
+        { k: 'soLuotThamGia', l: 'Số lượt', num: true },
+        { k: 'coMinhChung', l: 'Minh chứng', bool: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'tenHoatDong', label: 'Tên hoạt động', type: 'text', required: true, full: true },
+        { name: 'nhomHoatDong', label: 'Nhóm hoạt động', type: 'select', required: true, options: ['GIAO_DUC_TRUYEN_THONG', 'HOC_TAP_SANG_TAO', 'KY_NANG_THE_LUC', 'TINH_NGUYEN_CONG_DONG', 'QUOC_TE_HOI_NHAP', 'KHAC'] },
+        { name: 'capToChuc', label: 'Cấp tổ chức', type: 'select', required: true, options: ['LIEN_DOI', 'XA_PHUONG', 'THANH_PHO', 'TRUNG_UONG'] },
+        { name: 'ngayBatDau', label: 'Ngày bắt đầu', type: 'date', required: true },
+        { name: 'ngayKetThuc', label: 'Ngày kết thúc', type: 'date' },
+        { name: 'soLuotThamGia', label: 'Số lượt tham gia', type: 'number', required: true, def: 0 },
+        { name: 'coMinhChung', label: 'Có minh chứng đính kèm', type: 'checkbox' },
+        { name: 'linkMinhChung', label: 'Link minh chứng (https://...)', type: 'url', full: true },
+        { name: 'moTa', label: 'Mô tả kết quả hoạt động', type: 'textarea', full: true }
+      ]
+    },
+    THAM_GIA: {
+      title: 'Tham gia hoạt động định kỳ (Tiêu chí 2.1)',
+      pk: 'thamGiaId',
+      subtitle: 'Tỷ lệ thiếu nhi tham gia định kỳ được tính trên tổng số thiếu nhi toàn phạm vi.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'kyBaoCao', l: 'Kỳ' },
+        { k: 'soThieuNhiThamGiaDinhKy', l: 'Tham gia ĐK', num: true },
+        { k: 'tongSoThieuNhiLienDoi', l: 'Tổng TN', num: true },
+        { k: 'soLuotSinhHoatChiDoi', l: 'SH Chi đội', num: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'hoatDongId', label: 'Mã hoạt động (nếu gắn cụ thể)', type: 'text' },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'soThieuNhiThamGiaDinhKy', label: 'Số thiếu nhi tham gia định kỳ', type: 'number', required: true, def: 0 },
+        { name: 'tongSoThieuNhiLienDoi', label: 'Tổng số thiếu nhi Liên đội', type: 'number', required: true, def: 0 },
+        { name: 'soLuotSinhHoatSao', label: 'Số lượt sinh hoạt Sao', type: 'number', def: 0 },
+        { name: 'soLuotSinhHoatChiDoi', label: 'Số lượt sinh hoạt Chi đội', type: 'number', def: 0 },
+        { name: 'soThieuNhiThamGiaKyNangSong', label: 'Tham gia kỹ năng sống', type: 'number', def: 0 },
+        { name: 'ghiChu', label: 'Ghi chú', type: 'textarea', full: true }
+      ]
+    },
+    SAN_CHOI_TW: {
+      title: 'Danh mục sân chơi Trung ương',
+      pk: 'sanChoiId',
+      subtitle: 'Danh sách sân chơi chính thức dùng làm khóa lọc trùng cho tiêu chí 2.2.',
+      isWorkflow: false,
+      columns: [
+        { k: 'maSanChoi', l: 'Mã sân chơi', mono: true },
+        { k: 'tenSanChoi', l: 'Tên sân chơi' },
+        { k: 'donViToChuc', l: 'Đơn vị tổ chức' },
+        { k: 'schoolYear', l: 'Năm học', mono: true },
+        { k: 'tuNgay', l: 'Từ ngày', mono: true },
+        { k: 'denNgay', l: 'Đến ngày', mono: true },
+        { k: 'recordStatus', l: 'Hiệu lực' }
+      ],
+      fields: [
+        { name: 'maSanChoi', label: 'Mã sân chơi', type: 'text', required: true },
+        { name: 'tenSanChoi', label: 'Tên sân chơi Trung ương', type: 'text', required: true },
+        { name: 'donViToChuc', label: 'Đơn vị tổ chức', type: 'text' },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'nhomTieuChi', label: 'Nhóm tiêu chí', type: 'text', def: '2.2' },
+        { name: 'tuNgay', label: 'Từ ngày', type: 'date', required: true },
+        { name: 'denNgay', label: 'Đến ngày', type: 'date', required: true },
+        { name: 'moTa', label: 'Mô tả', type: 'textarea', full: true }
+      ]
+    },
+    THAM_GIA_SAN_CHOI: {
+      title: 'Tham gia sân chơi Trung ương (Tiêu chí 2.2)',
+      pk: 'thamGiaSCId',
+      subtitle: 'Nguyên tắc lọc trùng: 1 em học sinh = 1 lượt trong CÙNG sân chơi; không lọc trùng giữa các sân chơi khác nhau. Chỉ nhập mã ẩn danh.',
+      isWorkflow: true,
+      hasPlaygroundTools: true,
+      columns: [
+        { k: 'sanChoiId', l: 'Sân chơi', lookup: 'playground' },
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'maHocSinhAnDanh', l: 'Mã HS ẩn danh', mono: true },
+        { k: 'vongThi', l: 'Vòng thi' },
+        { k: 'ngayThamGia', l: 'Ngày tham gia', mono: true },
+        { k: 'laHocSinhChuyenTruong', l: 'Chuyển trường', bool: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'sanChoiId', label: 'Sân chơi Trung ương', type: 'playground', required: true },
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'maHocSinhAnDanh', label: 'Mã học sinh ẩn danh (VD: HS-CT-0001)', type: 'text', required: true, help: '3–40 ký tự chữ không dấu/số/gạch ngang. Không nhập họ tên thật.' },
+        { name: 'vongThi', label: 'Vòng thi', type: 'text', required: true, def: 'Vòng trường' },
+        { name: 'baiDuThiId', label: 'Mã bài dự thi (nếu có)', type: 'text' },
+        { name: 'soBuoiThamGia', label: 'Số buổi tham gia', type: 'number', required: true, def: 1 },
+        { name: 'ngayThamGia', label: 'Ngày tham gia', type: 'date', required: true },
+        { name: 'datGiaiCap', label: 'Cấp đạt giải', type: 'select', options: ['KHONG', 'XA_PHUONG', 'THANH_PHO', 'TRUNG_UONG'] },
+        { name: 'laHocSinhChuyenTruong', label: 'Học sinh chuyển trường', type: 'checkbox' },
+        { name: 'tuLienDoiId', label: 'Từ Liên đội cũ (nếu chuyển)', type: 'text' }
+      ]
+    },
+    REN_LUYEN: {
+      title: 'Rèn luyện đội viên & dự bị (Chỉ số 3)',
+      pk: 'renLuyenId',
+      subtitle: 'Số hoàn thành không được vượt quá số đăng ký.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'kyBaoCao', l: 'Kỳ' },
+        { k: 'soDoiVienHoanThanhRLDV', l: 'RLĐV HT', num: true },
+        { k: 'tongDoiVienDangKyRLDV', l: 'RLĐV ĐK', num: true },
+        { k: 'soNhiDongHoanThanhDuBi', l: 'Dự bị HT', num: true },
+        { k: 'soChauNgoanBacHoCapLD', l: 'CNBH cấp LĐ', num: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'tongDoiVienDangKyRLDV', label: 'Đội viên đăng ký RLĐV', type: 'number', required: true, def: 0 },
+        { name: 'soDoiVienHoanThanhRLDV', label: 'Đội viên hoàn thành RLĐV', type: 'number', required: true, def: 0 },
+        { name: 'tongNhiDongDangKyDuBi', label: 'Nhi đồng đăng ký Dự bị', type: 'number', required: true, def: 0 },
+        { name: 'soNhiDongHoanThanhDuBi', label: 'Nhi đồng hoàn thành Dự bị', type: 'number', required: true, def: 0 },
+        { name: 'soChuyenHieuDuocCap', label: 'Số chuyên hiệu được cấp', type: 'number', def: 0 },
+        { name: 'soChauNgoanBacHoCapLD', label: 'Cháu ngoan Bác Hồ cấp Liên đội', type: 'number', required: true, def: 0 },
+        { name: 'soChauNgoanBacHoCapTP', label: 'Cháu ngoan Bác Hồ cấp TP', type: 'number', def: 0 },
+        { name: 'soDoiVienTieuBieu', label: 'Đội viên tiêu biểu', type: 'number', def: 0 },
+        { name: 'ghiChu', label: 'Ghi chú', type: 'textarea', full: true }
+      ]
+    },
+    HO_TRO: {
+      title: 'Chăm sóc, hỗ trợ thiếu nhi (Chỉ số 4)',
+      pk: 'hoTroId',
+      subtitle: 'Không nhập thông tin định danh cá nhân (họ tên, số CCCD) của thiếu nhi vào ghi chú.',
+      isWorkflow: true,
+      hasSupportStats: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'kyBaoCao', l: 'Kỳ' },
+        { k: 'soThieuNhiDuocHoTro', l: 'Được hỗ trợ', num: true },
+        { k: 'tongThieuNhiKhoKhanCanHoTro', l: 'Cần hỗ trợ', num: true },
+        { k: 'soCongTrinhMangNon', l: 'CT Măng non', num: true },
+        { k: 'tongGiaTriHoTroVND', l: 'Giá trị (VNĐ)', num: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'tongThieuNhiKhoKhanCanHoTro', label: 'Số TN khó khăn cần hỗ trợ', type: 'number', required: true, def: 0 },
+        { name: 'soThieuNhiDuocHoTro', label: 'Số TN đã được hỗ trợ', type: 'number', required: true, def: 0 },
+        { name: 'soHocBongTraoTang', label: 'Số học bổng trao tặng', type: 'number', def: 0 },
+        { name: 'tongGiaTriHoTroVND', label: 'Tổng giá trị hỗ trợ (VNĐ)', type: 'number', required: true, def: 0 },
+        { name: 'soCongTrinhMangNon', label: 'Số công trình Măng non', type: 'number', def: 0 },
+        { name: 'soMoHinhGiupBanDenTruong', label: 'Số mô hình giúp bạn đến trường', type: 'number', def: 0 },
+        { name: 'soThieuNhiDuocChamSocSucKhoe', label: 'TN được chăm sóc sức khỏe', type: 'number', def: 0 },
+        { name: 'daXacNhanKhongCoDoiTuong', label: 'Xác nhận không có đối tượng', type: 'checkbox' },
+        { name: 'ghiChu', label: 'Ghi chú (không nhập thông tin cá nhân trẻ em)', type: 'textarea', full: true }
+      ]
+    },
+    QUYEN_TRE_EM: {
+      title: 'Thực hiện quyền tham gia của trẻ em (Chỉ số 5.1, 5.2)',
+      pk: 'quyenTEId',
+      subtitle: 'Theo dõi diễn đàn trẻ em, câu lạc bộ quyền trẻ em và giải quyết kiến nghị.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'kyBaoCao', l: 'Kỳ' },
+        { k: 'soDienDanTreEm', l: 'Diễn đàn', num: true },
+        { k: 'soKienNghiTiepNhan', l: 'KN tiếp nhận', num: true },
+        { k: 'soKienNghiDaGiaiQuyet', l: 'KN giải quyết', num: true },
+        { k: 'coHoiDongTreEmHoacCLBQuyenTE', l: 'CLB / HĐTE', bool: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'soDienDanTreEm', label: 'Số diễn đàn trẻ em', type: 'number', def: 0 },
+        { name: 'soLuotTreEmThamGiaDienDan', label: 'Lượt trẻ em tham gia diễn đàn', type: 'number', def: 0 },
+        { name: 'soKienNghiTiepNhan', label: 'Số kiến nghị tiếp nhận', type: 'number', required: true, def: 0 },
+        { name: 'soKienNghiDaGiaiQuyet', label: 'Số kiến nghị đã giải quyết', type: 'number', required: true, def: 0 },
+        { name: 'soHoatDongTuyenTruyenLuatTE', label: 'Hoạt động tuyên truyền Luật Trẻ em', type: 'number', def: 0 },
+        { name: 'coHoiDongTreEmHoacCLBQuyenTE', label: 'Có HĐTE / CLB quyền trẻ em', type: 'checkbox' },
+        { name: 'ghiChu', label: 'Ghi chú (không nhập thông tin cá nhân trẻ em)', type: 'textarea', full: true }
+      ]
+    },
+    BAO_VE_TRE_EM: {
+      title: 'Bảo vệ trẻ em (Chỉ số 5.3)',
+      pk: 'baoVeTEId',
+      subtitle: 'Chỉ lưu số liệu tổng hợp. Tuyệt đối KHÔNG nhập họ tên, địa chỉ, số CCCD hoặc nội dung vụ việc nhạy cảm.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'kyBaoCao', l: 'Kỳ' },
+        { k: 'soChuyenDePhongChongXamHai', l: 'Xâm hại', num: true },
+        { k: 'soChuyenDeAnToanMang', l: 'AT mạng', num: true },
+        { k: 'soChuyenDePhongChongDuoiNuoc', l: 'Đuối nước', num: true },
+        { k: 'coKenhTiepNhanAnToan', l: 'Kênh an toàn', bool: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'kyBaoCao', label: 'Kỳ báo cáo', type: 'select', required: true, options: ['DAU_NAM', 'GIUA_NAM', 'HK1', 'HK2', 'CA_NAM'] },
+        { name: 'soChuyenDePhongChongXamHai', label: 'Chuyên đề phòng chống xâm hại', type: 'number', required: true, def: 0 },
+        { name: 'soChuyenDeAnToanMang', label: 'Chuyên đề an toàn mạng', type: 'number', required: true, def: 0 },
+        { name: 'soChuyenDePhongChongDuoiNuoc', label: 'Chuyên đề phòng chống đuối nước', type: 'number', required: true, def: 0 },
+        { name: 'soThieuNhiDuocTapHuanBaoVe', label: 'TN được tập huấn bảo vệ', type: 'number', def: 0 },
+        { name: 'soVuViecCanCanThiep', label: 'Số vụ việc cần can thiệp', type: 'number', required: true, def: 0 },
+        { name: 'soVuViecDaChuyenXuLyDungHan', label: 'Số vụ việc chuyển xử lý đúng hạn', type: 'number', required: true, def: 0 },
+        { name: 'coKenhTiepNhanAnToan', label: 'Có kênh tiếp nhận an toàn', type: 'checkbox' },
+        { name: 'daXacNhanKhongCoVuViec', label: 'Xác nhận không phát sinh vụ việc', type: 'checkbox' },
+        { name: 'ghiChuBaoMat', label: 'Ghi chú tổng hợp (không nhập PII/CCCD)', type: 'textarea', full: true }
+      ]
+    },
+    KIEM_TRA: {
+      title: 'Kiểm tra & khắc phục hạn chế (Chỉ số 6.3)',
+      pk: 'kiemTraId',
+      subtitle: 'Hỗ trợ Liên đội phản hồi kết quả khắc phục sau kiểm tra.',
+      isWorkflow: true,
+      hasRemediation: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'loaiKiemTra', l: 'Loại' },
+        { k: 'ngayKiemTra', l: 'Ngày KT', mono: true },
+        { k: 'doanKiemTra', l: 'Đoàn kiểm tra' },
+        { k: 'daKhacPhuc', l: 'Đã khắc phục', bool: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'loaiKiemTra', label: 'Loại kiểm tra', type: 'select', required: true, options: ['DINH_KY', 'CHUYEN_DE', 'DOT_XUAT', 'HO_TRO_TRUC_TIEP'] },
+        { name: 'ngayKiemTra', label: 'Ngày kiểm tra', type: 'date', required: true },
+        { name: 'doanKiemTra', label: 'Đoàn kiểm tra', type: 'text', required: true },
+        { name: 'noiDungKiemTra', label: 'Nội dung kiểm tra', type: 'textarea', required: true, full: true },
+        { name: 'diemDanhGiaKiemTra', label: 'Điểm đánh giá (nếu có)', type: 'number' },
+        { name: 'hanCheTonTai', label: 'Hạn chế tồn tại', type: 'textarea', full: true },
+        { name: 'kienNghiKhacPhuc', label: 'Kiến nghị khắc phục', type: 'textarea', full: true },
+        { name: 'daKhacPhuc', label: 'Đã khắc phục xong', type: 'checkbox' },
+        { name: 'ngayHoanThanhKhacPhuc', label: 'Ngày hoàn thành khắc phục', type: 'date' }
+      ]
+    },
+    DOI_MOI: {
+      title: 'Đổi mới & mô hình hiệu quả (Chỉ số 8)',
+      pk: 'doiMoiId',
+      subtitle: 'Ghi nhận sáng kiến, mô hình chuyển đổi số và khả năng nhân rộng.',
+      isWorkflow: true,
+      columns: [
+        { k: 'lienDoiId', l: 'Liên đội', lookup: 'lienDoi' },
+        { k: 'tenMoHinh', l: 'Tên mô hình' },
+        { k: 'linhVuc', l: 'Lĩnh vực' },
+        { k: 'daDuocCongNhanCap', l: 'Cấp công nhận' },
+        { k: 'khaNangNhanRong', l: 'Nhân rộng', bool: true },
+        { k: 'status', l: 'Trạng thái', status: true }
+      ],
+      fields: [
+        { name: 'lienDoiId', label: 'Liên đội', type: 'lienDoi', required: true },
+        { name: 'donViId', label: 'Đơn vị xã/phường', type: 'donVi', required: true },
+        { name: 'schoolYear', label: 'Năm học', type: 'text', required: true, defYear: true },
+        { name: 'tenMoHinh', label: 'Tên mô hình / sáng kiến', type: 'text', required: true, full: true },
+        { name: 'linhVuc', label: 'Lĩnh vực', type: 'select', required: true, options: ['CHUYEN_DOI_SO', 'PHUONG_PHAP_GIAO_DUC', 'MO_HINH_SINH_HOAT', 'CHAM_SOC_BAO_VE_TE', 'TRUYEN_THONG'] },
+        { name: 'daDuocCongNhanCap', label: 'Cấp công nhận', type: 'select', required: true, options: ['CO_SO', 'XA_PHUONG', 'THANH_PHO', 'TRUNG_UONG'] },
+        { name: 'khaNangNhanRong', label: 'Có khả năng nhân rộng', type: 'checkbox' },
+        { name: 'linkMinhChung', label: 'Link minh chứng (https://...)', type: 'url', full: true },
+        { name: 'tinhMoiSangTao', label: 'Tính mới sáng tạo', type: 'textarea', full: true },
+        { name: 'hieuQuaThucTien', label: 'Hiệu quả thực tiễn', type: 'textarea', full: true }
+      ]
+    }
+  };
+
+  // =========================================================================
+  // HÀM HỖ TRỢ GIAO DIỆN & GỌI API AN TOÀN
+  // =========================================================================
+  function esc(v) {
+    return String(v === undefined || v === null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function escJsAttr(v) {
+    return String(v === undefined || v === null ? '' : v)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/"/g, '&quot;')
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n')
+      .replace(/</g, '\\x3c')
+      .replace(/>/g, '\\x3e')
+      .replace(/&/g, '&amp;');
+  }
+
+  function fmtNum(v) {
+    if (v === null || v === undefined || v === '') return '—';
+    var n = Number(v);
+    return isFinite(n) ? n.toLocaleString('vi-VN') : esc(v);
+  }
+
+  function setLoading(on) {
+    STATE.pendingCalls += on ? 1 : -1;
+    if (STATE.pendingCalls < 0) STATE.pendingCalls = 0;
+    var bar = document.getElementById('loadingBar');
+    if (bar) bar.classList.toggle('active', STATE.pendingCalls > 0);
+  }
+
+  function toast(msg, type) {
+    var stack = document.getElementById('toastStack');
+    var el = document.createElement('div');
+    el.className = 'toast ' + (type || '');
+    el.innerHTML = '<span>' + esc(msg) + '</span><button type="button" aria-label="Đóng">&times;</button>';
+    el.querySelector('button').onclick = function () { el.remove(); };
+    stack.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, type === 'error' ? 7000 : 4200);
+  }
+
+  function callApi(fnName, args, onSuccess, onError) {
+    setLoading(true);
+    var runner = google.script.run
+      .withSuccessHandler(function (res) {
+        setLoading(false);
+        if (!res || !res.ok) {
+          var errMsg = (res && res.error) || 'Không nhận được phản hồi hợp lệ từ máy chủ.';
+          toast(errMsg, 'error');
+          if (onError) onError(errMsg);
+          return;
+        }
+        if (onSuccess) onSuccess(res.data);
+      })
+      .withFailureHandler(function (err) {
+        setLoading(false);
+        var msg = (err && err.message) ? err.message : String(err);
+        toast(msg, 'error');
+        if (onError) onError(msg);
+      });
+    runner[fnName].apply(runner, args || []);
+  }
+
+  function nonce() {
+    return (STATE.boot && STATE.boot.nonce) ? STATE.boot.nonce : '';
+  }
+
+  function hasRole(roles) {
+    var ur = (STATE.boot && STATE.boot.user && STATE.boot.user.roles) || [];
+    return roles.some(function (r) { return ur.indexOf(r) >= 0; });
+  }
+
+  var OWNER_SUPER_ADMIN_EMAIL = 'phu.tanan59@gmail.com';
+  function isCityAdmin() { return hasRole(['SUPER_ADMIN', 'CITY_ADMIN']); }
+  function isSuperAdmin() { return hasRole(['SUPER_ADMIN']); }
+  function isOwnerAdmin() {
+    var email = (STATE.boot && STATE.boot.user && STATE.boot.user.email) ? String(STATE.boot.user.email).trim().toLowerCase() : '';
+    return Boolean(STATE.boot && STATE.boot.user && STATE.boot.user.active !== false && email === OWNER_SUPER_ADMIN_EMAIL);
+  }
+  function isAdminRoleList(roles) {
+    return Array.isArray(roles) && roles.some(function (r) { return r === 'SUPER_ADMIN' || r === 'CITY_ADMIN'; });
+  }
+  function isAuditorOnly() { return hasRole(['AUDITOR']) && !hasRole(['SUPER_ADMIN', 'CITY_ADMIN', 'DISTRICT_ADMIN', 'SCHOOL_ADMIN']); }
+  function isSchoolOnlyUser() { return hasRole(['SCHOOL_ADMIN']) && !hasRole(['SUPER_ADMIN', 'CITY_ADMIN', 'DISTRICT_ADMIN', 'AUDITOR']); }
+  function canReview() { return hasRole(['SUPER_ADMIN', 'CITY_ADMIN', 'DISTRICT_ADMIN']); }
+
+  function toggleSidebar(open) {
+    document.getElementById('sidebar').classList.toggle('open', open);
+    document.getElementById('sidebarBackdrop').classList.toggle('open', open);
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  function showConfirm(opts) {
+    document.getElementById('confirmModalTitle').textContent = opts.title || 'Xác nhận thao tác';
+    var html = '<p style="margin:0 0 12px;font-size:13.5px">' + esc(opts.message || '') + '</p>';
+    if (opts.requireText) {
+      html += '<div class="form-field"><label class="form-label">' + esc(opts.textLabel || 'Lý do / ghi chú') + (opts.required ? '<span class="req">*</span>' : '') + '</label>' +
+        (opts.singleLine
+          ? '<input id="confirmInput" class="input" placeholder="' + esc(opts.placeholder || '') + '" />'
+          : '<textarea id="confirmInput" class="textarea" placeholder="' + esc(opts.placeholder || '') + '"></textarea>') +
+        '</div>';
+    }
+    document.getElementById('confirmModalBody').innerHTML = html;
+    var btn = document.getElementById('confirmModalBtn');
+    btn.textContent = opts.confirmLabel || 'Xác nhận';
+    btn.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
+    btn.onclick = function () {
+      var val = '';
+      var inp = document.getElementById('confirmInput');
+      if (inp) val = inp.value.trim();
+      if (opts.exactMatch && val !== opts.exactMatch) {
+        toast('Vui lòng nhập chính xác chuỗi: ' + opts.exactMatch, 'warn');
+        return;
+      }
+      if (opts.minLen && val.length < opts.minLen) {
+        toast('Vui lòng nhập tối thiểu ' + opts.minLen + ' ký tự.', 'warn');
+        return;
+      }
+      closeModal('confirmModal');
+      if (opts.onConfirm) opts.onConfirm(val);
+    };
+    openModal('confirmModal');
+    var first = document.getElementById('confirmInput');
+    if (first) setTimeout(function () { first.focus(); }, 60);
+  }
+
+  function skeletonHtml() {
+    return '<div class="panel"><div class="skel-line" style="width:32%"></div><div class="skel-line" style="width:88%"></div><div class="skel-line" style="width:74%"></div><div class="skel-line" style="width:60%"></div></div>';
+  }
+
+  function errorCard(msg) {
+    return '<div class="notice notice-danger"><strong>Không thể tải dữ liệu:</strong> ' + esc(msg) +
+      ' <button type="button" class="btn btn-sm" style="margin-left:8px" onclick="refreshCurrentView()">Thử lại</button></div>';
+  }
+
+  function lookupName(kind, id) {
+    if (!id) return '—';
+    if (kind === 'donVi') {
+      var dv = (STATE.boot.donVis || []).filter(function (d) { return d.donViId === id; })[0];
+      return dv ? dv.tenDonVi : id;
+    }
+    if (kind === 'lienDoi') {
+      var ld = (STATE.boot.lienDois || []).filter(function (l) { return l.lienDoiId === id; })[0];
+      return ld ? ld.tenLienDoi : id;
+    }
+    if (kind === 'playground') {
+      var pg = (STATE.playgrounds || []).filter(function (p) { return p.sanChoiId === id; })[0];
+      return pg ? pg.tenSanChoi : id;
+    }
+    return id;
+  }
+
+  function statusText(st) {
+    if (!st) return '—';
+    return '<span class="st ' + (STATUS_CLASS[st] || 'st-draft') + '">' + esc(STATUS_LABELS[st] || st) + '</span>';
+  }
+
+  // =========================================================================
+  // ĐIỀU HƯỚNG
+  // =========================================================================
+  function openView(key, btn) {
+    STATE.view = key;
+    STATE.filters = { status: 'ALL', donViId: 'ALL', q: '' };
+    document.querySelectorAll('.nav-btn').forEach(function (el) { el.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+    else {
+      var match = document.querySelector('.nav-btn[data-view="' + key + '"]');
+      if (match) match.classList.add('active');
+    }
+    toggleSidebar(false);
+
+    if (key === 'dashboard') renderDashboard();
+    else if (key === 'scoring') renderScoring();
+    else if (key === 'reports') renderReports();
+    else if (key === 'admin') renderAdmin();
+    else renderModule(key);
+  }
+
+  function refreshCurrentView() {
+    openView(STATE.view);
+  }
+
+  function setPageTitle(t) {
+    document.getElementById('pageTitle').textContent = t;
+  }
+
+  // =========================================================================
+  // 1. BẢNG ĐIỀU KHIỂN (DASHBOARD)
+  // =========================================================================
+  function renderDashboard() {
+    setPageTitle('Bảng điều khiển công tác Đội');
+    var root = document.getElementById('appRoot');
+    root.innerHTML = skeletonHtml();
+
+    var phamVi = STATE.boot && STATE.boot.permissions && STATE.boot.permissions.canReadAllCity
+      ? 'THANH_PHO'
+      : (STATE.boot.donVis.length > 0 && hasRole(['DISTRICT_ADMIN']) ? 'XA_PHUONG' : 'LIEN_DOI');
+    var scoreOpts = {
+      phamVi: phamVi,
+      donViId: phamVi === 'XA_PHUONG' ? (STATE.boot.user.donViIds[0] || '') : '',
+      lienDoiId: phamVi === 'LIEN_DOI' ? (STATE.boot.user.lienDoiIds[0] || '') : '',
+      mode: 'DRY_RUN'
+    };
+
+    callApi('apiRunScoring', [scoreOpts, false, nonce()], function (score) {
+      STATE.lastScore = score;
+      var activeLDs = (STATE.boot.lienDois || []).length;
+      var activeDVs = (STATE.boot.donVis || []).filter(function (d) { return d.loaiDonVi !== 'THANH_PHO'; }).length;
+
+      var barRows = (score.indicators || []).map(function (i) {
+        var pct = i.applicableMaxPoints > 0 ? Math.min(100, Math.round((i.achievedPoints / i.applicableMaxPoints) * 100)) : 0;
+        var cls = pct >= 90 ? 'full' : (pct < 50 ? 'low' : '');
+        return '<div class="bar-row">' +
+          '<div class="bar-label" title="' + esc(i.indicatorName) + '">CS ' + esc(i.indicatorCode) + '. ' + esc(i.indicatorName) + '</div>' +
+          '<div class="bar-track"><div class="bar-fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+          '<div class="bar-num">' + i.achievedPoints + ' / ' + i.applicableMaxPoints + '</div>' +
+        '</div>';
+      }).join('');
+
+      var html = '';
+      if (activeLDs === 0) {
+        html += '<div class="notice notice-warn">Hệ thống chưa có dữ liệu Liên đội trong phạm vi của bạn. Hãy vào mục <strong>Đơn vị xã, phường</strong> và <strong>Danh mục Liên đội</strong> để khởi tạo dữ liệu chính thức.</div>';
+      }
+      html += '<div class="kpi-grid">' +
+        '<div class="kpi-card"><div class="kpi-label">Điểm tạm tính (thang 100)</div><div class="kpi-val">' + score.finalScore100.toFixed(1) + '</div><div class="kpi-foot">Làm tròn 1 chữ số thập phân · Chưa gán xếp loại</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Điểm đạt / Tối đa áp dụng</div><div class="kpi-val">' + score.totalAchievedPoints + '<span style="font-size:16px;color:var(--muted)">/' + score.totalApplicableMaxPoints + '</span></div><div class="kpi-foot">Loại trừ N/A đã xác nhận: ' + score.excludedCriteriaCount + ' tiêu chí</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Liên đội đang hoạt động</div><div class="kpi-val ok">' + activeLDs + '</div><div class="kpi-foot">Thuộc ' + activeDVs + ' đơn vị xã/phường</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Tiêu chí chưa đủ dữ liệu</div><div class="kpi-val warn">' + score.noDataCriteriaCount + '</div><div class="kpi-foot">Chưa cập nhật ≠ không thực hiện</div></div>' +
+      '</div>';
+
+      html += '<div class="grid-2">' +
+        '<div class="panel">' +
+          '<div class="panel-header"><div><h2 class="panel-title">Kết quả 08 chỉ số năm học ' + esc(score.schoolYear) + '</h2><p class="panel-sub">Phạm vi: ' + esc(phamVi) + ' · Chế độ tính thử (DRY_RUN)</p></div>' +
+          '<button type="button" class="btn btn-sm" onclick="openView(\'scoring\')">Chi tiết 22 tiêu chí</button></div>' +
+          barRows +
+        '</div>' +
+        '<div class="panel">' +
+          '<div class="panel-header"><div><h2 class="panel-title">Thao tác nghiệp vụ nhanh</h2><p class="panel-sub">Nhập một lần, dùng chung cho nhiều báo cáo</p></div></div>' +
+          '<div class="quick-list">' +
+            '<button type="button" class="quick-item" onclick="openView(\'TO_CHUC_DOI\')">Tổ chức Đội <span>&rsaquo;</span></button>' +
+            '<button type="button" class="quick-item" onclick="openView(\'HOAT_DONG\')">Hoạt động Đội <span>&rsaquo;</span></button>' +
+            '<button type="button" class="quick-item" onclick="openView(\'THAM_GIA_SAN_CHOI\')">Sân chơi TW (2.2) <span>&rsaquo;</span></button>' +
+            '<button type="button" class="quick-item" onclick="openView(\'REN_LUYEN\')">Rèn luyện đội viên <span>&rsaquo;</span></button>' +
+            '<button type="button" class="quick-item" onclick="openView(\'HO_TRO\')">Chăm sóc, hỗ trợ <span>&rsaquo;</span></button>' +
+            '<button type="button" class="quick-item" onclick="openView(\'reports\')">Báo cáo &amp; xuất Drive <span>&rsaquo;</span></button>' +
+          '</div>' +
+          '<div class="notice" style="margin-top:14px;margin-bottom:0"><strong>Lưu ý nghiệp vụ:</strong> Hệ thống không tự gán ngưỡng xếp loại thi đua khi chưa có văn bản chính thức từ Hội đồng Đội TP Cần Thơ.</div>' +
+        '</div>' +
+      '</div>';
+
+      html += '<div id="dashCompareWrap"></div>';
+      root.innerHTML = html;
+
+      if (STATE.boot.permissions && STATE.boot.permissions.canReadAllCity) {
+        callApi('apiGetDistrictComparison', ['DRY_RUN', 'SO_KET_HK1', nonce()], function (cmp) {
+          var wrap = document.getElementById('dashCompareWrap');
+          if (!wrap) return;
+          if (!cmp.rows || cmp.rows.length === 0) return;
+          wrap.innerHTML = '<div class="panel"><div class="panel-header"><div><h2 class="panel-title">Tổng hợp điểm theo đơn vị xã, phường</h2><p class="panel-sub">' + esc(cmp.note) + '</p></div></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Đơn vị</th><th class="num">LĐ hoạt động / KH</th><th class="num">Điểm đạt</th><th class="num">Quy đổi 100</th><th class="num">Tiêu chí thiếu</th></tr></thead><tbody>' +
+            cmp.rows.map(function (r) {
+              return '<tr><td class="mono">' + esc(r.maDonVi) + '</td><td>' + esc(r.tenDonVi) + '</td>' +
+                '<td class="num">' + r.soLienDoiHoatDong + ' / ' + r.soLienDoiKeHoach + '</td>' +
+                '<td class="num">' + r.totalAchievedPoints + ' / ' + r.totalApplicableMaxPoints + '</td>' +
+                '<td class="num"><strong>' + r.finalScore100.toFixed(1) + '</strong></td>' +
+                '<td class="num">' + r.noDataCriteriaCount + '</td></tr>';
+            }).join('') +
+            '</tbody></table></div></div>';
+        }, function () { /* bỏ qua nếu không có quyền */ });
+      }
+    }, function (err) {
+      root.innerHTML = errorCard(err);
+    });
+  }
+
+  // =========================================================================
+  // 2. QUẢN LÝ 13 BẢNG NGHIỆP VỤ (CRUD, WORKFLOW, SÁP NHẬP, LỌC TRÙNG 2.2)
+  // =========================================================================
+  function renderModule(tableName) {
+    var meta = MODULE_META[tableName];
+    if (!meta) return;
+    setPageTitle(meta.title);
+    var root = document.getElementById('appRoot');
+    root.innerHTML = skeletonHtml();
+
+    var filters = {};
+    if (STATE.filters.status && STATE.filters.status !== 'ALL' && meta.isWorkflow) {
+      filters.status = STATE.filters.status;
+    }
+    if (STATE.filters.donViId && STATE.filters.donViId !== 'ALL') {
+      filters.donViId = STATE.filters.donViId;
+    }
+
+    var afterPlaygrounds = function () {
+      callApi('apiListRecords', [tableName, filters, nonce()], function (rows) {
+        STATE.tableCache[tableName] = rows || [];
+        paintModuleTable(tableName, rows || []);
+      }, function (err) {
+        root.innerHTML = errorCard(err);
+      });
+    };
+
+    if (tableName === 'THAM_GIA_SAN_CHOI' && STATE.playgrounds.length === 0) {
+      callApi('apiListRecords', ['SAN_CHOI_TW', {}, nonce()], function (pgs) {
+        STATE.playgrounds = pgs || [];
+        afterPlaygrounds();
+      }, afterPlaygrounds);
+    } else {
+      afterPlaygrounds();
+    }
+  }
+
+  function paintModuleTable(tableName, rows) {
+    var meta = MODULE_META[tableName];
+    var q = (STATE.filters.q || '').trim().toLowerCase();
+    var filtered = q ? rows.filter(function (r) {
+      return JSON.stringify(r).toLowerCase().indexOf(q) >= 0;
+    }) : rows;
+
+    var isCatalog = ['DON_VI', 'LIEN_DOI', 'SAN_CHOI_TW'].indexOf(tableName) >= 0;
+    var isInspection = tableName === 'KIEM_TRA';
+    var isSchoolTable = !isCatalog && !isInspection;
+    var canCreate = isCatalog ? isCityAdmin() : (isInspection ? (isCityAdmin() || hasRole(['DISTRICT_ADMIN', 'AUDITOR'])) : isSchoolOnlyUser());
+
+    var html = '<div class="panel">';
+    html += '<div class="panel-header"><div><h2 class="panel-title">' + esc(meta.title) + '</h2><p class="panel-sub">' + esc(meta.subtitle) + '</p></div>';
+    html += '<div class="toolbar-group">';
+    if (tableName === 'DON_VI' && isCityAdmin()) {
+      html += '<button type="button" class="btn" onclick="openMergeDonViModal()">Sáp nhập đơn vị</button>';
+    }
+    if ((tableName === 'DON_VI' || tableName === 'LIEN_DOI') && isCityAdmin()) {
+      html += '<button type="button" class="btn" onclick="doSeedOfficialDirectory(\'' + tableName + '\')">Nạp danh mục 103/239</button>';
+    }
+    if ((tableName === 'DON_VI' || tableName === 'LIEN_DOI') && !isAuditorOnly()) {
+      html += '<button type="button" class="btn" onclick="openSelfRegisterUnitModal(\'' + tableName + '\')">+ Tự tạo đơn vị phát sinh</button>';
+    }
+    if (meta.hasPlaygroundTools && isSchoolOnlyUser()) {
+      html += '<button type="button" class="btn" onclick="openBatchPlaygroundModal()">Nhập lô CSV/TSV</button>';
+    }
+    if (canCreate) {
+      html += '<button type="button" class="btn btn-primary" onclick="openRecordForm(\'' + tableName + '\', null)">+ Thêm bản ghi</button>';
+    }
+    html += '</div></div>';
+    if (isSchoolTable && !isSchoolOnlyUser()) {
+      html += '<div class="notice" style="margin-bottom:12px"><strong>Chế độ chỉ xem / kiểm duyệt:</strong> Chỉ khi tài khoản Liên đội đăng nhập mới có quyền điền hoặc chỉnh sửa số liệu của đúng Liên đội mình.</div>';
+    }
+
+    // Vùng thống kê phụ cho danh mục 103/239, sân chơi 2.2 hoặc hỗ trợ
+    if (tableName === 'DON_VI' || tableName === 'LIEN_DOI') html += '<div id="directoryStatsBox"></div>';
+    if (meta.hasPlaygroundTools) html += '<div id="playgroundSummaryBox"></div>';
+    if (meta.hasSupportStats) html += '<div id="supportStatsBox"></div>';
+
+    // Thanh lọc
+    html += '<div class="toolbar"><div class="toolbar-group">' +
+      '<input class="input" style="min-width:220px" placeholder="Tìm nhanh trong bảng..." value="' + esc(STATE.filters.q) + '" oninput="onSearchInput(\'' + tableName + '\', this.value)" />';
+    if (meta.isWorkflow) {
+      html += '<select class="select" onchange="STATE.filters.status=this.value;renderModule(\'' + tableName + '\')">' +
+        '<option value="ALL">Tất cả trạng thái</option>' +
+        Object.keys(STATUS_LABELS).map(function (st) {
+          return '<option value="' + st + '"' + (STATE.filters.status === st ? ' selected' : '') + '>' + STATUS_LABELS[st] + '</option>';
+        }).join('') +
+      '</select>';
+    }
+    if (tableName !== 'DON_VI' && tableName !== 'SAN_CHOI_TW' && (STATE.boot.donVis || []).length > 1) {
+      html += '<select class="select" onchange="STATE.filters.donViId=this.value;renderModule(\'' + tableName + '\')">' +
+        '<option value="ALL">Tất cả xã/phường</option>' +
+        STATE.boot.donVis.filter(function (d) { return d.loaiDonVi !== 'THANH_PHO'; }).map(function (d) {
+          return '<option value="' + esc(d.donViId) + '"' + (STATE.filters.donViId === d.donViId ? ' selected' : '') + '>' + esc(d.tenDonVi) + '</option>';
+        }).join('') +
+      '</select>';
+    }
+    html += '</div><div class="meta-line"><span>' + filtered.length + ' bản ghi</span></div></div>';
+
+    if (filtered.length === 0) {
+      html += '<div class="empty-state"><h4>Chưa có dữ liệu</h4><p>Hiện chưa có bản ghi nào khớp điều kiện trong cơ sở dữ liệu chính thức Google Sheets.</p>' +
+        (canCreate ? '<button type="button" class="btn btn-primary" onclick="openRecordForm(\'' + tableName + '\', null)">Thêm bản ghi đầu tiên</button>' : '') +
+        '</div>';
+    } else {
+      html += '<div class="table-wrap"><table><thead><tr>' +
+        meta.columns.map(function (c) { return '<th' + (c.num ? ' class="num"' : '') + '>' + esc(c.l) + '</th>'; }).join('') +
+        '<th style="text-align:right">Thao tác</th></tr></thead><tbody>' +
+        filtered.map(function (r) {
+          var id = r[meta.pk];
+          var cells = meta.columns.map(function (c) {
+            var v = r[c.k];
+            if (c.status) return '<td>' + statusText(v) + '</td>';
+            if (c.lookup) return '<td>' + esc(lookupName(c.lookup, v)) + '</td>';
+            if (c.bool) return '<td>' + (v === true || String(v) === 'true' ? '<span class="st st-approved">Có</span>' : '<span class="st st-draft">Không</span>') + '</td>';
+            if (c.num) return '<td class="num">' + fmtNum(v) + '</td>';
+            if (c.mono) return '<td class="mono">' + esc(v) + '</td>';
+            return '<td>' + esc(v) + '</td>';
+          }).join('');
+          return '<tr>' + cells + '<td class="actions-cell">' + buildRowActions(tableName, r, id) + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div>';
+    }
+    html += '</div>';
+    document.getElementById('appRoot').innerHTML = html;
+
+    if (tableName === 'DON_VI' || tableName === 'LIEN_DOI') loadDirectoryStats(tableName);
+    if (meta.hasPlaygroundTools) loadPlaygroundSummary();
+    if (meta.hasSupportStats) loadSupportStats();
+  }
+
+  function onSearchInput(tableName, val) {
+    STATE.filters.q = val;
+    paintModuleTable(tableName, STATE.tableCache[tableName] || []);
+  }
+
+  function buildRowActions(tableName, rec, id) {
+    var safeId = escJsAttr(id);
+    var btns = [];
+    var locked = rec.status === 'LOCKED';
+    var canWrite = !isAuditorOnly() && (
+      ['DON_VI', 'LIEN_DOI', 'SAN_CHOI_TW'].indexOf(tableName) >= 0 ? isCityAdmin() : true
+    );
+
+    if (canWrite && !locked) {
+      btns.push('<button type="button" class="btn-link" onclick="openRecordForm(\'' + tableName + '\', \'' + safeId + '\')">Sửa</button>');
+    } else {
+      btns.push('<button type="button" class="btn-link" onclick="openRecordForm(\'' + tableName + '\', \'' + safeId + '\', true)">Xem</button>');
+    }
+
+    if (MODULE_META[tableName].hasRemediation && canWrite && !locked && !rec.daKhacPhuc) {
+      btns.push('<button type="button" class="btn-link ok" onclick="openRemediationModal(\'' + safeId + '\')">Khắc phục</button>');
+    }
+
+    if (MODULE_META[tableName].isWorkflow) {
+      var st = rec.status;
+      if (canWrite && (st === 'DRAFT' || st === 'NEED_REVISION')) {
+        btns.push('<button type="button" class="btn-link" onclick="doTransition(\'' + tableName + '\', \'' + safeId + '\', \'SUBMITTED\')">Nộp</button>');
+      }
+      if (canReview() && (st === 'SUBMITTED' || st === 'UNDER_REVIEW')) {
+        btns.push('<button type="button" class="btn-link warn" onclick="doTransition(\'' + tableName + '\', \'' + safeId + '\', \'NEED_REVISION\')">Bổ sung</button>');
+        btns.push('<button type="button" class="btn-link ok" onclick="doTransition(\'' + tableName + '\', \'' + safeId + '\', \'APPROVED\')">Duyệt</button>');
+      }
+      if (isCityAdmin() && st === 'APPROVED') {
+        btns.push('<button type="button" class="btn-link" onclick="doTransition(\'' + tableName + '\', \'' + safeId + '\', \'LOCKED\')">Khóa</button>');
+      }
+      if (isCityAdmin() && locked) {
+        btns.push('<button type="button" class="btn-link warn" onclick="doUnlock(\'' + tableName + '\', \'' + safeId + '\')">Mở khóa</button>');
+      }
+    }
+
+    if (canWrite && !locked) {
+      btns.push('<button type="button" class="btn-link danger" onclick="doArchive(\'' + tableName + '\', \'' + safeId + '\')">Lưu trữ</button>');
+    }
+    return btns.join('');
+  }
+
+  function loadPlaygroundSummary() {
+    callApi('apiGetPlaygroundDedupSummary', [{}, nonce()], function (sum) {
+      var box = document.getElementById('playgroundSummaryBox');
+      if (!box) return;
+      box.innerHTML = '<div class="notice"><strong>Tổng hợp lọc trùng tiêu chí 2.2:</strong> ' +
+        'Tổng lượt nhập: <strong>' + fmtNum(sum.rawCount) + '</strong> · ' +
+        'Số lượt hợp lệ sau lọc trùng (1 em / 1 sân chơi): <strong>' + fmtNum(sum.dedupedCount) + '</strong> · ' +
+        'Đã loại bỏ lặp: <strong>' + fmtNum(sum.duplicatesRemoved) + '</strong> lượt. ' +
+        '(Không lọc trùng giữa các sân chơi TW khác nhau.)</div>';
+    }, function () {});
+  }
+
+  function loadSupportStats() {
+    var phamVi = STATE.boot.permissions.canReadAllCity ? 'THANH_PHO' : (hasRole(['DISTRICT_ADMIN']) ? 'XA_PHUONG' : 'LIEN_DOI');
+    var dv = phamVi === 'XA_PHUONG' ? (STATE.boot.user.donViIds[0] || '') : '';
+    var ld = phamVi === 'LIEN_DOI' ? (STATE.boot.user.lienDoiIds[0] || '') : '';
+    callApi('apiGetStudentSupportStats', [phamVi, dv, ld, nonce()], function (s) {
+      var box = document.getElementById('supportStatsBox');
+      if (!box) return;
+      box.innerHTML = '<div class="notice"><strong>Tổng hợp toàn phạm vi (chỉ số gộp, không lộ PII):</strong> ' +
+        'Hỗ trợ: <strong>' + fmtNum(s.soThieuNhiDuocHoTro) + '/' + fmtNum(s.tongThieuNhiKhoKhanCanHoTro) + '</strong> em · ' +
+        'Giá trị: <strong>' + fmtNum(s.tongGiaTriHoTroVND) + ' đ</strong> · ' +
+        'Kiến nghị trẻ em giải quyết: <strong>' + fmtNum(s.soKienNghiDaGiaiQuyet) + '/' + fmtNum(s.soKienNghiTiepNhan) + '</strong>.</div>';
+    }, function () {});
+  }
+
+  // Biểu mẫu thêm / sửa / xem bản ghi
+  function openRecordForm(tableName, recordId, readOnly) {
+    var meta = MODULE_META[tableName];
+    var rec = null;
+    if (recordId) {
+      rec = (STATE.tableCache[tableName] || []).filter(function (r) { return String(r[meta.pk]) === String(recordId); })[0] || null;
+    }
+    var isNew = !rec;
+    document.getElementById('formModalTitle').textContent =
+      (readOnly ? 'Xem chi tiết · ' : (isNew ? 'Thêm mới · ' : 'Chỉnh sửa · ')) + meta.title;
+
+    var grid = meta.fields.map(function (f) {
+      var val = rec && rec[f.name] !== undefined && rec[f.name] !== null
+        ? rec[f.name]
+        : (f.defYear ? STATE.boot.schoolYear : (f.def !== undefined ? f.def : ''));
+      if (isNew && f.name === 'lienDoiId' && STATE.boot.lienDois.length === 1) val = STATE.boot.lienDois[0].lienDoiId;
+      if (isNew && f.name === 'donViId' && STATE.boot.donVis.length === 1) val = STATE.boot.donVis[0].donViId;
+
+      var dis = readOnly ? ' disabled' : '';
+      var req = f.required ? '<span class="req">*</span>' : '';
+      var cls = 'form-field' + (f.full ? ' full' : '');
+      var ctrl = '';
+
+      if (f.type === 'checkbox') {
+        var chk = (val === true || String(val) === 'true') ? ' checked' : '';
+        return '<div class="' + cls + '"><label class="form-check"><input type="checkbox" name="' + f.name + '"' + chk + dis + ' /> ' + esc(f.label) + '</label></div>';
+      } else if (f.type === 'textarea') {
+        ctrl = '<textarea class="textarea" name="' + f.name + '"' + dis + '>' + esc(val) + '</textarea>';
+      } else if (f.type === 'select') {
+        ctrl = '<select class="select" name="' + f.name + '"' + dis + '>' +
+          f.options.map(function (o) { return '<option value="' + esc(o) + '"' + (String(val) === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') +
+        '</select>';
+      } else if (f.type === 'donVi') {
+        ctrl = '<select class="select" name="' + f.name + '"' + dis + '><option value="">-- Chọn xã/phường --</option>' +
+          (STATE.boot.donVis || []).filter(function (d) { return d.loaiDonVi !== 'THANH_PHO'; }).map(function (d) {
+            return '<option value="' + esc(d.donViId) + '"' + (String(val) === d.donViId ? ' selected' : '') + '>' + esc(d.tenDonVi) + '</option>';
+          }).join('') + '</select>';
+      } else if (f.type === 'lienDoi') {
+        ctrl = '<select class="select" name="' + f.name + '" onchange="syncDonViFromLienDoi(this)"' + dis + '><option value="">-- Chọn Liên đội --</option>' +
+          (STATE.boot.lienDois || []).map(function (l) {
+            return '<option data-dv="' + esc(l.donViId) + '" value="' + esc(l.lienDoiId) + '"' + (String(val) === l.lienDoiId ? ' selected' : '') + '>' + esc(l.tenLienDoi) + '</option>';
+          }).join('') + '</select>';
+      } else if (f.type === 'playground') {
+        ctrl = '<select class="select" name="' + f.name + '"' + dis + '><option value="">-- Chọn sân chơi TW --</option>' +
+          (STATE.playgrounds || []).map(function (p) {
+            return '<option value="' + esc(p.sanChoiId) + '"' + (String(val) === p.sanChoiId ? ' selected' : '') + '>' + esc(p.tenSanChoi) + '</option>';
+          }).join('') + '</select>';
+      } else {
+        ctrl = '<input class="input" type="' + f.type + '" name="' + f.name + '" value="' + esc(val) + '"' + (f.type === 'number' ? ' min="0" step="1"' : '') + dis + ' />';
+      }
+      return '<div class="' + cls + '"><label class="form-label">' + esc(f.label) + req + '</label>' + ctrl + (f.help ? '<span class="form-help">' + esc(f.help) + '</span>' : '') + '</div>';
+    }).join('');
+
+    var noteHtml = '';
+    if (rec && rec.reviewNote) {
+      noteHtml = '<div class="notice notice-warn"><strong>Nhận xét kiểm tra:</strong> ' + esc(rec.reviewNote) + '</div>';
+    }
+    if (rec && rec.unlockReason) {
+      noteHtml += '<div class="notice"><strong>Lý do mở khóa gần nhất:</strong> ' + esc(rec.unlockReason) + '</div>';
+    }
+
+    document.getElementById('formModalBody').innerHTML = noteHtml + '<form id="recForm" class="form-grid" onsubmit="return false;">' + grid + '</form>';
+
+    var foot = '<button type="button" class="btn" onclick="closeModal(\'formModal\')">Đóng</button>';
+    if (!readOnly) {
+      if (meta.isWorkflow) {
+        foot += '<button type="button" class="btn" onclick="submitRecordForm(\'' + tableName + '\', \'' + escJsAttr(recordId || '') + '\', \'DRAFT\')">Lưu nháp</button>' +
+                '<button type="button" class="btn btn-primary" onclick="submitRecordForm(\'' + tableName + '\', \'' + escJsAttr(recordId || '') + '\', \'SUBMITTED\')">Lưu &amp; nộp</button>';
+      } else {
+        foot += '<button type="button" class="btn btn-primary" onclick="submitRecordForm(\'' + tableName + '\', \'' + escJsAttr(recordId || '') + '\', \'\')">Lưu dữ liệu</button>';
+      }
+    }
+    document.getElementById('formModalFoot').innerHTML = foot;
+    openModal('formModal');
+  }
+
+  function syncDonViFromLienDoi(sel) {
+    var opt = sel.options[sel.selectedIndex];
+    var dv = opt ? opt.getAttribute('data-dv') : '';
+    var dvSel = document.querySelector('#recForm [name="donViId"]');
+    if (dv && dvSel) dvSel.value = dv;
+  }
+
+  function submitRecordForm(tableName, recordId, saveMode) {
+    var meta = MODULE_META[tableName];
+    var form = document.getElementById('recForm');
+    var payload = {};
+    if (recordId) payload[meta.pk] = recordId;
+
+    meta.fields.forEach(function (f) {
+      var el = form.elements[f.name];
+      if (!el) return;
+      if (f.type === 'checkbox') payload[f.name] = Boolean(el.checked);
+      else if (f.type === 'number') payload[f.name] = el.value === '' ? '' : Number(el.value);
+      else payload[f.name] = el.value.trim();
+    });
+
+    var apiFn = tableName === 'DON_VI' ? 'apiSaveDonVi' : (tableName === 'LIEN_DOI' ? 'apiSaveLienDoi' : 'apiSaveRecord');
+    var args = (tableName === 'DON_VI' || tableName === 'LIEN_DOI')
+      ? [payload, nonce()]
+      : [tableName, payload, saveMode, nonce()];
+
+    callApi(apiFn, args, function () {
+      toast('Đã lưu dữ liệu thành công vào Google Sheets.', 'ok');
+      closeModal('formModal');
+      if (tableName === 'DON_VI' || tableName === 'LIEN_DOI') {
+        reloadBootstrapThen(function () { renderModule(tableName); });
+      } else {
+        if (tableName === 'SAN_CHOI_TW') STATE.playgrounds = [];
+        renderModule(tableName);
+      }
+    });
+  }
+
+  function reloadBootstrapThen(cb) {
+    callApi('apiGetBootstrap', [], function (data) {
+      STATE.boot = data;
+      updateTopUser();
+      if (cb) cb();
+    });
+  }
+
+  // Hành động workflow có xác nhận
+  function doTransition(tableName, id, targetStatus) {
+    if (targetStatus === 'NEED_REVISION') {
+      showConfirm({
+        title: 'Yêu cầu bổ sung hồ sơ',
+        message: 'Bản ghi sẽ chuyển về trạng thái "Yêu cầu bổ sung" để Liên đội chỉnh sửa và nộp lại.',
+        requireText: true,
+        required: true,
+        minLen: 5,
+        textLabel: 'Nhận xét yêu cầu bổ sung (tối thiểu 5 ký tự)',
+        placeholder: 'Nêu rõ số liệu hoặc minh chứng cần bổ sung...',
+        confirmLabel: 'Gửi yêu cầu bổ sung',
+        onConfirm: function (note) {
+          callApi('apiTransitionWorkflow', [tableName, id, targetStatus, note, nonce()], function () {
+            toast('Đã gửi yêu cầu bổ sung.', 'ok');
+            refreshCurrentView();
+          });
+        }
+      });
+    } else if (targetStatus === 'LOCKED') {
+      showConfirm({
+        title: 'Khóa số liệu chính thức',
+        message: 'Sau khi khóa (LOCKED), mọi vai trò không thể chỉnh sửa hoặc lưu trữ bản ghi nếu chưa mở khóa kèm lý do bắt buộc.',
+        confirmLabel: 'Xác nhận khóa số liệu',
+        onConfirm: function () {
+          callApi('apiTransitionWorkflow', [tableName, id, 'LOCKED', 'Khóa số liệu chính thức', nonce()], function () {
+            toast('Đã khóa số liệu thành công.', 'ok');
+            refreshCurrentView();
+          });
+        }
+      });
+    } else {
+      callApi('apiTransitionWorkflow', [tableName, id, targetStatus, '', nonce()], function () {
+        toast('Đã chuyển trạng thái sang ' + (STATUS_LABELS[targetStatus] || targetStatus) + '.', 'ok');
+        refreshCurrentView();
+      });
+    }
+  }
+
+  function doUnlock(tableName, id) {
+    showConfirm({
+      title: 'Mở khóa số liệu đã khóa',
+      message: 'Mọi thao tác mở khóa đều được ghi lại trong nhật ký kiểm toán AUDIT_LOG.',
+      requireText: true,
+      required: true,
+      minLen: 10,
+      textLabel: 'Lý do mở khóa (tối thiểu 10 ký tự)',
+      placeholder: 'Nhập căn cứ/văn bản hoặc lý do điều chỉnh...',
+      confirmLabel: 'Mở khóa số liệu',
+      onConfirm: function (reason) {
+        callApi('apiUnlockRecord', [tableName, id, reason, nonce()], function () {
+          toast('Đã mở khóa bản ghi (chuyển về Đã duyệt).', 'ok');
+          refreshCurrentView();
+        });
+      }
+    });
+  }
+
+  function doArchive(tableName, id) {
+    showConfirm({
+      title: 'Xác nhận lưu trữ (xóa mềm)',
+      message: 'Hệ thống KHÔNG xóa vật lý để bảo toàn lịch sử kiểm toán. Bản ghi sẽ được chuyển sang trạng thái ARCHIVED và ẩn khỏi bảng hiện hành.',
+      requireText: true,
+      textLabel: 'Lý do lưu trữ (tùy chọn)',
+      danger: true,
+      confirmLabel: 'Xác nhận lưu trữ',
+      onConfirm: function (reason) {
+        callApi('apiArchiveRecord', [tableName, id, reason, nonce()], function () {
+          toast('Đã lưu trữ bản ghi.', 'ok');
+          if (tableName === 'DON_VI' || tableName === 'LIEN_DOI') {
+            reloadBootstrapThen(function () { renderModule(tableName); });
+          } else {
+            refreshCurrentView();
+          }
+        });
+      }
+    });
+  }
+
+  // Sáp nhập đơn vị
+  function openMergeDonViModal() {
+    var wards = (STATE.boot.donVis || []).filter(function (d) { return d.loaiDonVi !== 'THANH_PHO'; });
+    var opts = wards.map(function (d) { return '<option value="' + esc(d.donViId) + '">' + esc(d.tenDonVi) + ' (' + esc(d.maDonVi) + ')</option>'; }).join('');
+    document.getElementById('formModalTitle').textContent = 'Sáp nhập đơn vị xã, phường';
+    document.getElementById('formModalBody').innerHTML =
+      '<div class="notice notice-warn">Toàn bộ Liên đội đang hoạt động của đơn vị cũ sẽ chuyển sang đơn vị mới. Đơn vị cũ được đánh dấu <strong>MERGED</strong> để bảo toàn lịch sử, không tính trùng vào kế hoạch TP.</div>' +
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label">Đơn vị cũ (sáp nhập đi)</label><select id="mergeSrc" class="select">' + opts + '</select></div>' +
+        '<div class="form-field"><label class="form-label">Đơn vị mới (tiếp nhận)</label><select id="mergeDst" class="select">' + opts + '</select></div>' +
+        '<div class="form-field full"><label class="form-label">Căn cứ / Lý do sáp nhập<span class="req">*</span></label><textarea id="mergeReason" class="textarea" placeholder="VD: Theo Nghị quyết sắp xếp đơn vị hành chính..."></textarea></div>' +
+      '</div>';
+    document.getElementById('formModalFoot').innerHTML =
+      '<button type="button" class="btn" onclick="closeModal(\'formModal\')">Hủy</button>' +
+      '<button type="button" class="btn btn-primary" onclick="submitMergeDonVi()">Xác nhận sáp nhập</button>';
+    openModal('formModal');
+  }
+
+  function submitMergeDonVi() {
+    var src = document.getElementById('mergeSrc').value;
+    var dst = document.getElementById('mergeDst').value;
+    var reason = document.getElementById('mergeReason').value.trim();
+    if (!src || !dst || src === dst) { toast('Vui lòng chọn 2 đơn vị khác nhau.', 'warn'); return; }
+    if (reason.length < 10) { toast('Vui lòng nhập lý do/căn cứ sáp nhập tối thiểu 10 ký tự.', 'warn'); return; }
+    callApi('apiMergeDonVi', [src, dst, reason, nonce()], function (res) {
+      toast('Đã sáp nhập đơn vị và chuyển ' + res.movedLienDoiCount + ' Liên đội.', 'ok');
+      closeModal('formModal');
+      reloadBootstrapThen(function () { renderModule('DON_VI'); });
+    });
+  }
+
+  function loadDirectoryStats(tableName) {
+    var box = document.getElementById('directoryStatsBox');
+    if (!box) return;
+    callApi('apiGetDirectoryStats', [nonce()], function (st) {
+      if (!st) return;
+      var pendingCount = (st.pendingWardsCount || 0) + (st.pendingSchoolsCount || 0);
+      var html = '<div class="notice" style="margin-bottom:12px">' +
+        '<strong>Thống kê danh mục TP Cần Thơ:</strong> ' +
+        'Xã/phường đang hoạt động <strong>' + fmtNum(st.activeWardsCount) + '/' + fmtNum(st.targetWards) + '</strong> · ' +
+        'Liên đội đang hoạt động <strong>' + fmtNum(st.activeSchoolsCount) + '/' + fmtNum(st.targetSchools) + '</strong> ' +
+        '(Tiểu học: ' + fmtNum(st.levelCounts.TIEU_HOC) + ', THCS: ' + fmtNum(st.levelCounts.THCS) + ', Liên cấp: ' + fmtNum(st.levelCounts.LIEN_CAP) + ') · ' +
+        'Phát sinh chờ duyệt: <strong>' + fmtNum(pendingCount) + '</strong>.' +
+        '</div>';
+      if (isCityAdmin() && pendingCount > 0) {
+        html += '<div class="notice notice-warn" style="margin-bottom:12px"><strong>Đơn vị tự khai phát sinh chờ duyệt kích hoạt:</strong> ';
+        var items = [];
+        (st.pendingWards || []).forEach(function (w) {
+          items.push(esc(w.tenDonVi) + ' <button type="button" class="btn-link ok" onclick="approvePendingUnit(\'DON_VI\', \'' + escJsAttr(w.donViId) + '\', \'' + escJsAttr(tableName) + '\')">Duyệt</button>');
+        });
+        (st.pendingSchools || []).forEach(function (l) {
+          items.push(esc(l.tenLienDoi) + ' <button type="button" class="btn-link ok" onclick="approvePendingUnit(\'LIEN_DOI\', \'' + escJsAttr(l.lienDoiId) + '\', \'' + escJsAttr(tableName) + '\')">Duyệt</button>');
+        });
+        html += items.join(' · ') + '</div>';
+      }
+      box.innerHTML = html;
+    });
+  }
+
+  function openSelfRegisterUnitModal(defaultKind) {
+    var wards = (STATE.boot.donVis || []).filter(function (d) { return d.loaiDonVi !== 'THANH_PHO'; });
+    var wardOpts = wards.map(function (d) { return '<option value="' + esc(d.donViId) + '">' + esc(d.tenDonVi) + '</option>'; }).join('');
+    var isWard = defaultKind === 'DON_VI';
+    document.getElementById('formModalTitle').textContent = isWard ? 'Tự tạo xã / phường phát sinh' : 'Tự tạo Liên đội phát sinh';
+    var note = isCityAdmin()
+      ? 'Tài khoản cấp thành phố thêm mới sẽ kích hoạt ACTIVE ngay.'
+      : 'Đơn vị cơ sở tự khai sẽ ở trạng thái chờ duyệt (chưa cộng vào mẫu số 1.1) cho tới khi Hội đồng Đội TP xác nhận.';
+    var body = '<div class="notice" style="margin-bottom:12px">' + esc(note) + '</div>' +
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label">Loại đơn vị phát sinh</label>' +
+          '<select id="srKind" class="select" onchange="openSelfRegisterUnitModal(this.value)">' +
+            '<option value="LIEN_DOI"' + (!isWard ? ' selected' : '') + '>Liên đội phát sinh</option>' +
+            '<option value="DON_VI"' + (isWard ? ' selected' : '') + '>Xã / phường phát sinh</option>' +
+          '</select></div>';
+    if (isWard) {
+      body += '<div class="form-field"><label class="form-label">Loại hành chính</label><select id="srLoaiDv" class="select"><option value="PHUONG">Phường</option><option value="XA">Xã</option></select></div>' +
+        '<div class="form-field full"><label class="form-label">Tên xã / phường<span class="req">*</span></label><input id="srTenDv" class="input" placeholder="Nhập tên xã/phường phát sinh" /></div>' +
+        '<div class="form-field"><label class="form-label">Mã đơn vị (tự sinh nếu trống)</label><input id="srMaDv" class="input" /></div>' +
+        '<div class="form-field"><label class="form-label">Số Liên đội kế hoạch</label><input id="srSoLd" type="number" min="0" value="1" class="input" /></div>' +
+        '<div class="form-field full"><label class="form-label">Ghi chú / căn cứ phát sinh</label><textarea id="srNote" class="textarea"></textarea></div>';
+    } else {
+      body += '<div class="form-field"><label class="form-label">Cấp học</label><select id="srCapHoc" class="select"><option value="TIEU_HOC">Tiểu học</option><option value="THCS">THCS</option><option value="LIEN_CAP">Liên cấp</option></select></div>' +
+        '<div class="form-field full"><label class="form-label">Thuộc xã / phường<span class="req">*</span></label><select id="srDvId" class="select">' + wardOpts + '</select></div>' +
+        '<div class="form-field full"><label class="form-label">Tên Liên đội<span class="req">*</span></label><input id="srTenLd" class="input" placeholder="VD: Liên đội Trường TH ..." /></div>' +
+        '<div class="form-field"><label class="form-label">Mã Liên đội (tự sinh nếu trống)</label><input id="srMaLd" class="input" /></div>' +
+        '<div class="form-field"><label class="form-label">Tổng số thiếu nhi</label><input id="srSoTn" type="number" min="0" value="0" class="input" /></div>' +
+        '<div class="form-field"><label class="form-label">Giáo viên TPT Đội</label><input id="srGv" class="input" /></div>' +
+        '<div class="form-field"><label class="form-label">Email GV TPT</label><input id="srEmail" type="email" class="input" /></div>';
+    }
+    body += '</div>';
+    document.getElementById('formModalBody').innerHTML = body;
+    document.getElementById('formModalFoot').innerHTML =
+      '<button type="button" class="btn" onclick="closeModal(\'formModal\')">Hủy</button>' +
+      '<button type="button" class="btn btn-primary" onclick="submitSelfRegisterUnit()">' + (isCityAdmin() ? 'Lưu & kích hoạt ngay' : 'Gửi tự khai báo') + '</button>';
+    openModal('formModal');
+  }
+
+  function submitSelfRegisterUnit() {
+    var kind = document.getElementById('srKind').value;
+    var payload = {};
+    if (kind === 'DON_VI') {
+      payload = {
+        tenDonVi: document.getElementById('srTenDv').value.trim(),
+        maDonVi: document.getElementById('srMaDv').value.trim(),
+        loaiDonVi: document.getElementById('srLoaiDv').value,
+        soLienDoiKeHoach: Number(document.getElementById('srSoLd').value || 0),
+        ghiChu: document.getElementById('srNote').value.trim()
+      };
+      if (!payload.tenDonVi) { toast('Vui lòng nhập tên xã/phường phát sinh.', 'warn'); return; }
+    } else {
+      payload = {
+        donViId: document.getElementById('srDvId').value,
+        tenLienDoi: document.getElementById('srTenLd').value.trim(),
+        tenTruong: document.getElementById('srTenLd').value.trim(),
+        maLienDoi: document.getElementById('srMaLd').value.trim(),
+        capHoc: document.getElementById('srCapHoc').value,
+        tongSoThieuNhi: Number(document.getElementById('srSoTn').value || 0),
+        giaoVienTPT: document.getElementById('srGv').value.trim(),
+        emailTPT: document.getElementById('srEmail').value.trim()
+      };
+      if (!payload.donViId || !payload.tenLienDoi) { toast('Vui lòng chọn xã/phường và nhập tên Liên đội.', 'warn'); return; }
+    }
+    callApi('apiSelfRegisterUnit', [kind, payload, nonce()], function (res) {
+      toast(res.recordStatus === 'ACTIVE' ? 'Đã thêm và kích hoạt đơn vị mới.' : 'Đã gửi tự khai báo đơn vị phát sinh (chờ TP duyệt).', 'ok');
+      closeModal('formModal');
+      reloadBootstrapThen(function () { renderModule(kind); });
+    });
+  }
+
+  function approvePendingUnit(kind, id, refreshTable) {
+    callApi('apiApprovePendingUnit', [kind, id, nonce()], function () {
+      toast('Đã duyệt kích hoạt đơn vị phát sinh.', 'ok');
+      reloadBootstrapThen(function () { renderModule(refreshTable || kind); });
+    });
+  }
+
+  function doSeedOfficialDirectory(refreshTable) {
+    showConfirm({
+      title: 'Nạp danh mục chính thức 103 xã/phường & 239 Liên đội',
+      message: 'Hệ thống sẽ nạp bổ sung/cập nhật toàn bộ 103 xã/phường (31 phường, 72 xã) và 239 Liên đội từ tệp thống kê gốc vào Google Sheets.',
+      confirmLabel: 'Nạp danh mục 103/239',
+      onConfirm: function () {
+        callApi('apiSeedOfficialDirectory', [false, nonce()], function (res) {
+          toast(res.summary || 'Đã nạp danh mục chính thức 103/239.', 'ok');
+          reloadBootstrapThen(function () { renderModule(refreshTable || 'DON_VI'); });
+        });
+      }
+    });
+  }
+
+  // Nhập lô sân chơi TW (2.2)
+  function openBatchPlaygroundModal() {
+    var pgOpts = (STATE.playgrounds || []).map(function (p) { return '<option value="' + esc(p.sanChoiId) + '">' + esc(p.tenSanChoi) + '</option>'; }).join('');
+    var ldOpts = (STATE.boot.lienDois || []).map(function (l) { return '<option data-dv="' + esc(l.donViId) + '" value="' + esc(l.lienDoiId) + '">' + esc(l.tenLienDoi) + '</option>'; }).join('');
+    document.getElementById('formModalTitle').textContent = 'Nhập lô lượt tham gia sân chơi TW (Tiêu chí 2.2)';
+    document.getElementById('formModalBody').innerHTML =
+      '<div class="notice">Dán dữ liệu từ Excel/Sheets (tối đa 500 dòng/lô). Mỗi dòng theo định dạng: <code>maHocSinhAnDanh, vongThi, ngayThamGia(YYYY-MM-DD), soBuoi</code>. Không nhập họ tên thật học sinh.</div>' +
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label">Sân chơi Trung ương</label><select id="bpPg" class="select">' + pgOpts + '</select></div>' +
+        '<div class="form-field"><label class="form-label">Liên đội</label><select id="bpLd" class="select">' + ldOpts + '</select></div>' +
+        '<div class="form-field full"><label class="form-label">Dữ liệu dán (ngăn cách bằng dấu phẩy hoặc Tab)</label>' +
+        '<textarea id="bpRaw" class="textarea mono" style="min-height:150px" placeholder="HS-CT-0001, Vòng trường, 2026-10-15, 1\nHS-CT-0002, Vòng trường, 2026-10-15, 1"></textarea></div>' +
+      '</div>';
+    document.getElementById('formModalFoot').innerHTML =
+      '<button type="button" class="btn" onclick="closeModal(\'formModal\')">Hủy</button>' +
+      '<button type="button" class="btn btn-primary" onclick="submitBatchPlayground()">Nhập lô (Lưu nháp)</button>';
+    openModal('formModal');
+  }
+
+  function submitBatchPlayground() {
+    var sanChoiId = document.getElementById('bpPg').value;
+    var ldSel = document.getElementById('bpLd');
+    var lienDoiId = ldSel.value;
+    var donViId = ldSel.options[ldSel.selectedIndex] ? ldSel.options[ldSel.selectedIndex].getAttribute('data-dv') : '';
+    var lines = document.getElementById('bpRaw').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!sanChoiId || !lienDoiId) { toast('Thiếu thông tin sân chơi hoặc Liên đội.', 'warn'); return; }
+    if (lines.length === 0) { toast('Chưa nhập dòng dữ liệu nào.', 'warn'); return; }
+
+    var entries = lines.map(function (line) {
+      var parts = line.split(/[\t,]+/).map(function (x) { return x.trim(); });
+      return {
+        sanChoiId: sanChoiId,
+        lienDoiId: lienDoiId,
+        donViId: donViId,
+        schoolYear: STATE.boot.schoolYear,
+        maHocSinhAnDanh: parts[0] || '',
+        vongThi: parts[1] || 'Vòng trường',
+        ngayThamGia: parts[2] || '',
+        soBuoiThamGia: Number(parts[3] || 1),
+        datGiaiCap: 'KHONG'
+      };
+    });
+
+    callApi('apiBatchImportPlaygroundEntries', [entries, 'DRAFT', nonce()], function (res) {
+      toast('Đã nhập lô ' + fmtNum(res.totalRows) + ' dòng hợp lệ (tạo mới: ' + fmtNum(res.created) + ', cập nhật: ' + fmtNum(res.updated) + ').', 'ok');
+      closeModal('formModal');
+      renderModule('THAM_GIA_SAN_CHOI');
+    });
+  }
+
+  // Phản hồi khắc phục kiểm tra (6.3)
+  function openRemediationModal(id) {
+    document.getElementById('formModalTitle').textContent = 'Phản hồi khắc phục sau kiểm tra';
+    document.getElementById('formModalBody').innerHTML =
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label">Ngày hoàn thành</label><input id="remDate" type="date" class="input" /></div>' +
+        '<div class="form-field"><label class="form-check" style="margin-top:20px"><input id="remDone" type="checkbox" checked /> Đã hoàn thành khắc phục</label></div>' +
+        '<div class="form-field full"><label class="form-label">Báo cáo kết quả khắc phục</label><textarea id="remNote" class="textarea" placeholder="Mô tả ngắn gọn nội dung đã khắc phục..."></textarea></div>' +
+      '</div>';
+    document.getElementById('formModalFoot').innerHTML =
+      '<button type="button" class="btn" onclick="closeModal(\'formModal\')">Hủy</button>' +
+      '<button type="button" class="btn btn-success" onclick="submitRemediation(\'' + escJsAttr(id) + '\')">Lưu phản hồi</button>';
+    openModal('formModal');
+  }
+
+  function submitRemediation(id) {
+    var done = document.getElementById('remDone').checked;
+    var dt = document.getElementById('remDate').value;
+    var note = document.getElementById('remNote').value.trim();
+    callApi('apiRespondInspectionRemediation', [id, done, dt, note, nonce()], function () {
+      toast('Đã cập nhật kết quả khắc phục.', 'ok');
+      closeModal('formModal');
+      renderModule('KIEM_TRA');
+    });
+  }
+
+  // =========================================================================
+  // 3. BỘ MÁY TÍNH ĐIỂM 08 CHỈ SỐ (1.1 – 8.3)
+  // =========================================================================
+  function renderScoring() {
+    setPageTitle('Tính điểm 08 chỉ số (1.1 – 8.3)');
+    var root = document.getElementById('appRoot');
+    var canCity = STATE.boot.permissions && STATE.boot.permissions.canReadAllCity;
+
+    var html = '<div class="panel">' +
+      '<div class="tabs">' +
+        '<button type="button" class="tab-btn ' + (STATE.scoringTab === 'detail' ? 'active' : '') + '" onclick="STATE.scoringTab=\'detail\';renderScoring()">Chi tiết 22 tiêu chí</button>' +
+        (canCity ? '<button type="button" class="tab-btn ' + (STATE.scoringTab === 'compare' ? 'active' : '') + '" onclick="STATE.scoringTab=\'compare\';renderScoring()">So sánh xã, phường</button>' : '') +
+      '</div>';
+
+    if (STATE.scoringTab === 'detail') {
+      html += '<div class="toolbar"><div class="toolbar-group">' +
+        '<select id="scScope" class="select" onchange="syncScopeTarget(\'scScope\', \'scTarget\')">' +
+          (canCity ? '<option value="THANH_PHO">Toàn thành phố</option>' : '') +
+          '<option value="XA_PHUONG">Theo xã/phường</option>' +
+          '<option value="LIEN_DOI">Theo Liên đội</option>' +
+        '</select>' +
+        '<select id="scTarget" class="select" style="display:none"></select>' +
+        '<select id="scMode" class="select">' +
+          '<option value="DRY_RUN">Tính thử (gồm hồ sơ đã nộp)</option>' +
+          '<option value="OFFICIAL_LOCKED">Chính thức (chỉ Đã duyệt / Đã khóa)</option>' +
+        '</select>' +
+        '<select id="scKy" class="select"><option value="SO_KET_HK1">Sơ kết HK I</option><option value="TONG_KET_NAM">Tổng kết năm học</option></select>' +
+        '<button type="button" class="btn btn-primary" onclick="execScoring(false)">Tính điểm</button>' +
+        (!isAuditorOnly() ? '<button type="button" class="btn" onclick="execScoring(true)">Lưu bản chụp (CHAM_DIEM)</button>' : '') +
+      '</div></div><div id="scoreResultArea">' + skeletonHtml() + '</div></div>';
+      root.innerHTML = html;
+      syncScopeTarget('scScope', 'scTarget');
+      execScoring(false);
+    } else {
+      html += '<div id="compareResultArea">' + skeletonHtml() + '</div></div>';
+      root.innerHTML = html;
+      callApi('apiGetDistrictComparison', ['DRY_RUN', 'SO_KET_HK1', nonce()], function (cmp) {
+        var area = document.getElementById('compareResultArea');
+        if (!area) return;
+        area.innerHTML = '<div class="notice">' + esc(cmp.note) + '</div>' +
+          (cmp.rows.length === 0
+            ? '<div class="empty-state"><h4>Chưa có đơn vị xã/phường</h4></div>'
+            : '<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Đơn vị xã, phường</th><th class="num">LĐ hoạt động / KH</th><th class="num">Điểm đạt</th><th class="num">Quy đổi thang 100</th><th class="num">N/A xác nhận</th><th class="num">Thiếu dữ liệu</th></tr></thead><tbody>' +
+              cmp.rows.map(function (r) {
+                return '<tr><td class="mono">' + esc(r.maDonVi) + '</td><td>' + esc(r.tenDonVi) + '</td>' +
+                  '<td class="num">' + r.soLienDoiHoatDong + ' / ' + r.soLienDoiKeHoach + '</td>' +
+                  '<td class="num">' + r.totalAchievedPoints + ' / ' + r.totalApplicableMaxPoints + '</td>' +
+                  '<td class="num"><strong>' + r.finalScore100.toFixed(1) + '</strong></td>' +
+                  '<td class="num">' + r.excludedCriteriaCount + '</td>' +
+                  '<td class="num">' + r.noDataCriteriaCount + '</td></tr>';
+              }).join('') + '</tbody></table></div>');
+      });
+    }
+  }
+
+  function syncScopeTarget(scopeId, targetId) {
+    var scopeEl = document.getElementById(scopeId);
+    var targetEl = document.getElementById(targetId);
+    if (!scopeEl || !targetEl) return;
+    var scope = scopeEl.value;
+    if (scope === 'XA_PHUONG') {
+      var dvs = (STATE.boot.donVis || []).filter(function (d) { return d.loaiDonVi !== 'THANH_PHO'; });
+      targetEl.innerHTML = dvs.map(function (d) {
+        return '<option value="' + esc(d.donViId) + '">' + esc(d.tenDonVi) + '</option>';
+      }).join('');
+      targetEl.style.display = dvs.length > 0 ? '' : 'none';
+    } else if (scope === 'LIEN_DOI') {
+      var lds = STATE.boot.lienDois || [];
+      targetEl.innerHTML = lds.map(function (l) {
+        return '<option value="' + esc(l.lienDoiId) + '">' + esc(l.tenLienDoi) + '</option>';
+      }).join('');
+      targetEl.style.display = lds.length > 0 ? '' : 'none';
+    } else {
+      targetEl.innerHTML = '';
+      targetEl.style.display = 'none';
+    }
+  }
+
+  function execScoring(persist) {
+    var scope = document.getElementById('scScope').value;
+    var mode = document.getElementById('scMode').value;
+    var ky = document.getElementById('scKy').value;
+    var targetEl = document.getElementById('scTarget');
+    var targetId = targetEl ? targetEl.value : '';
+    var opts = {
+      phamVi: scope,
+      mode: mode,
+      kyDanhGia: ky,
+      donViId: scope === 'XA_PHUONG' ? targetId : '',
+      lienDoiId: scope === 'LIEN_DOI' ? targetId : ''
+    };
+    if (persist && mode === 'OFFICIAL_LOCKED' && !isCityAdmin()) {
+      toast('Chỉ Hội đồng Đội TP được lưu bản chụp điểm chính thức.', 'warn');
+      return;
+    }
+    callApi('apiRunScoring', [opts, persist, nonce()], function (score) {
+      STATE.lastScore = score;
+      if (persist) toast('Đã lưu bản chụp điểm ' + score.chamDiemId + ' vào bảng CHAM_DIEM.', 'ok');
+      var area = document.getElementById('scoreResultArea');
+      if (!area) return;
+      var rows = [];
+      score.indicators.forEach(function (i) {
+        rows.push('<tr class="group-row"><td>CS ' + esc(i.indicatorCode) + '</td><td>' + esc(i.indicatorName) + '</td><td></td><td class="num">' + i.achievedPoints + ' / ' + i.applicableMaxPoints + '</td><td class="num"></td><td></td></tr>');
+        i.criteria.forEach(function (c) {
+          var stLabel = c.dataStatus === 'HAS_DATA' ? '<span class="st st-approved">Có dữ liệu</span>'
+            : (c.dataStatus === 'ZERO_EXECUTION' ? '<span class="st st-danger">Không thực hiện (0đ)</span>'
+              : (c.dataStatus === 'NA_CONFIRMED' ? '<span class="st st-draft">Loại trừ N/A (II.5)</span>'
+                : (c.dataStatus === 'NA_PENDING_CONFIRMATION' ? '<span class="st st-revision">Mẫu số 0 · Chờ xác nhận TP</span>'
+                  : '<span class="st st-revision">Chưa nhập dữ liệu</span>')));
+          var explainBtn = '<button type="button" class="btn-link" onclick="openScoreExplanation(\'' + escJsAttr(c.code) + '\')">Giải thích</button>';
+          var naBtn = isCityAdmin()
+            ? (c.dataStatus === 'NA_CONFIRMED'
+              ? '<button type="button" class="btn-link" onclick="confirmNA(\'' + escJsAttr(c.code) + '\', false)">Bỏ N/A</button>'
+              : '<button type="button" class="btn-link warn" onclick="confirmNA(\'' + escJsAttr(c.code) + '\', true)">Xác nhận N/A</button>')
+            : '';
+          rows.push('<tr><td class="mono">' + esc(c.code) + '</td><td>' + stLabel + (c.note ? ' · ' + esc(c.note) : '') + (c.isPendingSpec ? ' · <em>Chờ xác nhận bản gốc</em>' : '') + '</td>' +
+            '<td class="num">' + (c.ratioPercent !== null ? c.ratioPercent + '%' : '—') + '</td>' +
+            '<td class="num">' + c.actualScore + ' / ' + c.maxPoints + '</td>' +
+            '<td class="mono">' + (c.numerator !== null ? (c.numerator + '/' + c.denominator) : '—') + '</td>' +
+            '<td class="actions-cell">' + explainBtn + naBtn + '</td></tr>');
+        });
+      });
+      var ii5Line = score.ii5Summary || ('Mục II.5: 100 - ' + (100 - score.totalApplicableMaxPoints) + ' (N/A xác nhận) = ' + score.totalApplicableMaxPoints + ' điểm áp dụng.');
+      area.innerHTML =
+        '<div class="notice"><strong>Điểm quy đổi thang 100: ' + score.finalScore100.toFixed(1) + '</strong> ' +
+        '(' + score.totalAchievedPoints + ' / ' + score.totalApplicableMaxPoints + ' điểm áp dụng · Không thực hiện: ' + (score.zeroExecutionCount || 0) + ' · Thiếu/chờ N/A: ' + score.noDataCriteriaCount + ').<br/>' +
+        '<span class="mono" style="font-size:12px">' + esc(ii5Line) + '</span></div>' +
+        '<div class="notice notice-warn"><strong>Lưu ý tiêu chí 2.3 (PC-07):</strong> Chưa có văn bản gốc để xác minh sự tồn tại, tên gọi, công thức và mức điểm riêng cho tiêu chí 2.3. Hệ thống không tự suy diễn; Chỉ số 2 giữ nguyên tổng 10 điểm chính thức (2.1 + 2.2).</div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Tình trạng (05 loại) &amp; ghi chú</th><th class="num">Tỷ lệ</th><th class="num">Điểm</th><th>Tử / Mẫu</th><th style="text-align:right">Thao tác</th></tr></thead><tbody>' +
+        rows.join('') + '</tbody></table></div>';
+    });
+  }
+
+  function openScoreExplanation(code) {
+    var score = STATE.lastScore;
+    if (!score || !score.indicators) { toast('Chưa có kết quả chấm điểm để giải thích.', 'warn'); return; }
+    var target = null;
+    score.indicators.forEach(function (ind) {
+      (ind.criteria || []).forEach(function (c) {
+        if (c.code === code) target = c;
+      });
+    });
+    if (!target) { toast('Không tìm thấy tiêu chí ' + code, 'warn'); return; }
+    var ex = target.explanation || { sourceTables: [], validRecordsCount: 0, ii5RuleStatus: '', ii5RuleMessage: '', steps: [] };
+    var stepsHtml = (ex.steps || []).map(function (s, idx) {
+      return '<li style="margin-bottom:6px;line-height:1.45"><strong>' + (idx + 1) + '.</strong> ' + esc(s) + '</li>';
+    }).join('');
+    document.getElementById('formModalTitle').textContent = 'Giải thích phép tính — Tiêu chí ' + target.code;
+    document.getElementById('formModalBody').innerHTML =
+      '<div class="notice">' +
+        '<strong>Tử / Mẫu:</strong> ' + (target.numerator !== null ? (target.numerator + ' / ' + target.denominator) : 'Chưa nhập') +
+        ' · <strong>Tỷ lệ:</strong> ' + (target.ratioPercent !== null ? (target.ratioPercent + '%') : '—') +
+        ' · <strong>Ngưỡng tối đa:</strong> ' + target.thresholdForMaxPoints + '%' +
+        ' · <strong>Điểm đạt:</strong> ' + target.actualScore + ' / ' + target.maxPoints +
+      '</div>' +
+      '<p style="margin:0 0 8px;font-size:13px"><strong>Bảng nguồn:</strong> <span class="mono">' + esc((ex.sourceTables || []).join(', ') || '—') + '</span> · <strong>Bản ghi hợp lệ:</strong> ' + esc(ex.validRecordsCount) + '</p>' +
+      (ex.dedupNote ? '<p style="margin:0 0 8px;font-size:13px"><strong>Chống trùng:</strong> ' + esc(ex.dedupNote) + '</p>' : '') +
+      (ex.unitReportedNoTarget ? '<div class="notice notice-warn">Đơn vị có đánh dấu không có đối tượng (chưa thay thế xác nhận N/A của TP).</div>' : '') +
+      '<div class="notice ' + (target.dataStatus === 'HAS_DATA' ? 'notice-ok' : 'notice-warn') + '"><strong>Quy tắc Mục II.5 (' + esc(ex.ii5RuleStatus) + '):</strong> ' + esc(ex.ii5RuleMessage) + '</div>' +
+      '<h4 style="margin:12px 0 6px;font-size:13px;color:var(--navy)">Các bước tính toán chi tiết</h4>' +
+      '<ol style="margin:0;padding-left:18px;font-size:13px">' + (stepsHtml || '<li>Chưa có diễn giải chi tiết.</li>') + '</ol>';
+    document.getElementById('formModalFoot').innerHTML =
+      '<button type="button" class="btn btn-primary" onclick="closeModal(\'formModal\')">Đóng</button>';
+    openModal('formModal');
+  }
+
+  function confirmNA(code, confirmed) {
+    if (!confirmed) {
+      showConfirm({
+        title: 'Bỏ xác nhận N/A cho tiêu chí ' + code,
+        message: 'Tiêu chí sẽ được đưa lại vào mẫu điểm áp dụng.',
+        confirmLabel: 'Xác nhận bỏ N/A',
+        onConfirm: function () {
+          callApi('apiConfirmCriterionNA', [code, false, 'Hủy xác nhận N/A', nonce()], function () {
+            toast('Đã cập nhật tiêu chí ' + code + '.', 'ok');
+            execScoring(false);
+          });
+        }
+      });
+      return;
+    }
+    showConfirm({
+      title: 'Xác nhận N/A tiêu chí ' + code,
+      message: 'Điểm tối đa bị loại trừ sẽ KHÔNG tự chuyển sang tiêu chí khác. Công thức sẽ quy đổi lại trên phần điểm áp dụng.',
+      requireText: true,
+      required: true,
+      minLen: 5,
+      textLabel: 'Lý do xác nhận N/A (tối thiểu 5 ký tự)',
+      placeholder: 'VD: Không có đối tượng thuộc tiêu chí trong năm học...',
+      confirmLabel: 'Xác nhận N/A',
+      onConfirm: function (reason) {
+        callApi('apiConfirmCriterionNA', [code, true, reason, nonce()], function () {
+          toast('Đã xác nhận N/A tiêu chí ' + code + '.', 'ok');
+          execScoring(false);
+        });
+      }
+    });
+  }
+
+  // =========================================================================
+  // 4. BÁO CÁO & XUẤT GOOGLE DRIVE (09 LOẠI BÁO CÁO CHUẨN)
+  // =========================================================================
+  function renderReports() {
+    setPageTitle('Báo cáo & xuất Google Drive');
+    var root = document.getElementById('appRoot');
+    var canCity = STATE.boot.permissions && STATE.boot.permissions.canReadAllCity;
+
+    var html = '<div class="panel"><div class="panel-header"><div><h2 class="panel-title">Lập báo cáo mới</h2><p class="panel-sub">Phần A tự động tổng hợp từ số liệu thật. Phần B do cán bộ biên tập hoặc nhờ AI dự thảo (nếu đã cấu hình khóa).</p></div></div>' +
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label">Loại báo cáo</label><select id="rptType" class="select">' +
+          REPORT_TYPES.map(function (t) { return '<option value="' + t.code + '">' + esc(t.label) + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="form-field"><label class="form-label">Phạm vi báo cáo</label><select id="rptScope" class="select" onchange="syncScopeTarget(\'rptScope\', \'rptTarget\')">' +
+          (canCity ? '<option value="THANH_PHO">Toàn thành phố</option>' : '') +
+          '<option value="XA_PHUONG">Cấp xã/phường</option>' +
+          '<option value="LIEN_DOI">Cấp Liên đội</option>' +
+        '</select></div>' +
+        '<div class="form-field full"><label class="form-label">Đơn vị / Liên đội cụ thể (khi chọn xã/phường hoặc Liên đội)</label><select id="rptTarget" class="select" style="display:none"></select></div>' +
+        '<div class="form-field full"><label class="form-label">Tiêu đề báo cáo (để trống để tự đặt tên)</label><input id="rptTitle" class="input" placeholder="VD: Báo cáo sơ kết công tác Đội HK I năm học 2026–2027" /></div>' +
+        '<div class="form-field full"><label class="form-label">Phần B — Nội dung thuyết minh</label><textarea id="rptBody" class="textarea" placeholder="Nhập nhận xét, thuận lợi, khó khăn và đề xuất trọng tâm..."></textarea></div>' +
+      '</div>' +
+      '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn" onclick="previewStructuredReport()">Xem trước &amp; Biểu đồ</button>' +
+        (!isAuditorOnly() ? '<button type="button" class="btn btn-primary" onclick="createReport()">Tạo &amp; lưu báo cáo</button>' : '') +
+      '</div><div id="rptPreviewArea" style="margin-top:14px"></div></div>';
+
+    html += '<div class="panel"><div class="panel-header"><div><h2 class="panel-title">Danh sách báo cáo đã lập</h2></div></div><div id="rptListArea">' + skeletonHtml() + '</div></div>';
+    root.innerHTML = html;
+    syncScopeTarget('rptScope', 'rptTarget');
+    loadReportsList();
+  }
+
+  function previewStructuredReport() {
+    var scope = document.getElementById('rptScope').value;
+    var targetEl = document.getElementById('rptTarget');
+    var targetId = targetEl ? targetEl.value : '';
+    var params = {
+      loaiBaoCao: document.getElementById('rptType').value,
+      phamVi: scope,
+      donViId: scope === 'XA_PHUONG' ? targetId : '',
+      lienDoiId: scope === 'LIEN_DOI' ? targetId : ''
+    };
+    var area = document.getElementById('rptPreviewArea');
+    if (area) area.innerHTML = skeletonHtml();
+    callApi('apiBuildReportPreview', [params, nonce()], function (r) {
+      if (!area) return;
+      var indBars = (r.score.indicators || []).map(function (ind) {
+        var pct = ind.applicableMaxPoints > 0 ? Math.min(100, Math.round((ind.achievedPoints / ind.applicableMaxPoints) * 100)) : 0;
+        return '<div class="bar-row"><div class="bar-label">CS ' + esc(ind.indicatorCode) + '. ' + esc(ind.indicatorName) + '</div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="bar-num">' + ind.achievedPoints + '/' + ind.applicableMaxPoints + ' (' + pct + '%)</div></div>';
+      }).join('');
+      var mRows = (r.metrics || []).map(function (m) {
+        var val = m.value !== null && m.value !== undefined
+          ? (m.denominator !== null && m.denominator !== undefined ? (fmtNum(m.value) + ' / ' + fmtNum(m.denominator)) : fmtNum(m.value))
+          : 'Chưa cập nhật';
+        return '<tr><td class="mono">' + esc(m.code) + '</td><td>' + esc(m.label) + '</td><td class="num">' + val + '</td>' +
+          '<td class="num">' + (m.ratioPercent !== null && m.ratioPercent !== undefined ? m.ratioPercent + '%' : '—') + '</td><td>' + esc(m.statusNote) + '</td></tr>';
+      }).join('');
+      var cmpHtml = (r.childComparison && r.childComparison.length > 0)
+        ? '<h4 style="margin:14px 0 6px;color:var(--navy)">Tổng hợp đơn vị trực thuộc</h4><div class="table-wrap"><table><thead><tr><th>Đơn vị</th><th class="num">Thiếu nhi</th><th class="num">Điểm đạt</th><th class="num">Thang 100</th><th>Ghi chú</th></tr></thead><tbody>' +
+          r.childComparison.map(function (c) {
+            return '<tr><td>' + esc(c.unitName) + '</td><td class="num">' + fmtNum(c.childrenCount) + '</td><td class="num">' + c.achievedPoints + '/' + c.applicableMaxPoints + '</td><td class="num"><strong>' + c.finalScore100.toFixed(1) + '</strong></td><td>' + esc(c.dataNote) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '';
+      var mkList = function (title, items) {
+        return '<h4 style="margin:12px 0 4px;color:var(--navy);font-size:13px">' + esc(title) + '</h4><ul style="margin:0;padding-left:18px;font-size:13px">' +
+          (items || []).map(function (x) { return '<li style="margin-bottom:4px">' + esc(x) + '</li>'; }).join('') + '</ul>';
+      };
+      area.innerHTML =
+        '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;background:#fbfdff">' +
+        '<div style="border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px">' +
+          '<div style="font-size:12px;color:var(--muted)">' + esc(r.organizationHeader) + '</div>' +
+          '<h3 style="margin:4px 0;color:var(--navy)">' + esc(r.title) + '</h3>' +
+          '<div style="font-size:12px;color:var(--muted)">Năm học ' + esc(r.schoolYear) + ' · ' + esc(r.modeLabel) + ' · <strong>Quy đổi: ' + r.score.finalScore100.toFixed(1) + ' điểm</strong></div>' +
+        '</div>' +
+        '<h4 style="margin:0 0 6px;color:var(--navy)">I. Bảng thống kê số liệu thực tế</h4>' +
+        '<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Chỉ tiêu</th><th class="num">Kết quả / Mẫu số</th><th class="num">Tỷ lệ</th><th>Ghi chú</th></tr></thead><tbody>' + mRows + '</tbody></table></div>' +
+        '<h4 style="margin:14px 0 8px;color:var(--navy)">II. Biểu đồ kết quả 08 chỉ số</h4>' + indBars +
+        cmpHtml +
+        mkList('III. Ưu điểm', r.sections.strengths) +
+        mkList('IV. Hạn chế, tồn tại', r.sections.limitations) +
+        mkList('V. Khó khăn, vướng mắc', r.sections.difficulties) +
+        mkList('VI. Kiến nghị, đề xuất', r.sections.recommendations) +
+        mkList('VII. Phương hướng, nhiệm vụ trọng tâm', r.sections.directions) +
+        '<div class="notice notice-warn" style="margin-top:12px">Hệ thống không tự bịa số liệu, không tự gán ngưỡng xếp loại thi đua; tiêu chí 2.3 (PC-07) đang chờ văn bản gốc từ Hội đồng Đội TP.</div>' +
+        '</div>';
+    });
+  }
+
+  function createReport() {
+    var scope = document.getElementById('rptScope').value;
+    var targetEl = document.getElementById('rptTarget');
+    var targetId = targetEl ? targetEl.value : '';
+    var params = {
+      loaiBaoCao: document.getElementById('rptType').value,
+      phamVi: scope,
+      tieuDe: document.getElementById('rptTitle').value.trim(),
+      phanBThuyetMinh: document.getElementById('rptBody').value.trim(),
+      donViId: scope === 'XA_PHUONG' ? targetId : '',
+      lienDoiId: scope === 'LIEN_DOI' ? targetId : ''
+    };
+    callApi('apiGenerateReport', [params, nonce()], function () {
+      toast('Đã tạo báo cáo mới với số liệu Phần A tự động.', 'ok');
+      document.getElementById('rptTitle').value = '';
+      document.getElementById('rptBody').value = '';
+      loadReportsList();
+    });
+  }
+
+  function loadReportsList() {
+    callApi('apiListRecords', ['BAO_CAO', {}, nonce()], function (rows) {
+      STATE.tableCache.BAO_CAO = rows || [];
+      var area = document.getElementById('rptListArea');
+      if (!area) return;
+      if (!rows || rows.length === 0) {
+        area.innerHTML = '<div class="empty-state"><h4>Chưa có báo cáo nào</h4><p>Hãy chọn loại báo cáo ở trên và nhấn "Tạo báo cáo" để tổng hợp số liệu thực.</p></div>';
+        return;
+      }
+      area.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tiêu đề</th><th>Loại</th><th>Phạm vi</th><th>Tình trạng dữ liệu</th><th>Trạng thái</th><th style="text-align:right">Thao tác</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var id = escJsAttr(r.baoCaoId);
+          return '<tr><td><strong>' + esc(r.tieuDe) + '</strong></td><td>' + esc(r.loaiBaoCao) + '</td><td>' + esc(r.phamVi) + '</td>' +
+            '<td>' + (r.coThieuDuLieu === true || String(r.coThieuDuLieu) === 'true' ? '<span class="st st-revision">Còn mục thiếu</span>' : '<span class="st st-approved">Đủ dữ liệu</span>') + '</td>' +
+            '<td>' + statusText(r.status) + '</td>' +
+            '<td class="actions-cell">' +
+              (!isAuditorOnly() && r.status !== 'LOCKED' ? '<button type="button" class="btn-link" onclick="draftAiReport(\'' + id + '\')">AI Phần B</button>' : '') +
+              '<button type="button" class="btn-link" onclick="exportReport(\'' + id + '\', \'PDF\')">PDF</button>' +
+              '<button type="button" class="btn-link" onclick="exportReport(\'' + id + '\', \'DOCX\')">DOCX</button>' +
+              '<button type="button" class="btn-link" onclick="exportReport(\'' + id + '\', \'DOC\')">Docs</button>' +
+              '<button type="button" class="btn-link ok" onclick="exportReport(\'' + id + '\', \'XLSX\')">Excel</button>' +
+              (isCityAdmin() && r.status === 'APPROVED' ? '<button type="button" class="btn-link" onclick="doTransition(\'BAO_CAO\', \'' + id + '\', \'LOCKED\')">Khóa</button>' : '') +
+              (!isAuditorOnly() && r.status === 'DRAFT' ? '<button type="button" class="btn-link" onclick="doTransition(\'BAO_CAO\', \'' + id + '\', \'SUBMITTED\')">Nộp</button>' : '') +
+            '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+
+  function draftAiReport(baoCaoId) {
+    callApi('apiDraftReportNarrativeAI', [baoCaoId, nonce()], function () {
+      toast('Đã tạo dự thảo AI cho Phần B. Vui lòng rà soát trước khi trình duyệt.', 'ok');
+      loadReportsList();
+    });
+  }
+
+  function exportReport(baoCaoId, fmt) {
+    callApi('apiExportReport', [baoCaoId, fmt, nonce()], function (file) {
+      toast('Đã xuất ' + fmt + ' thành công vào Google Drive.', 'ok');
+      showConfirm({
+        title: 'Đã xuất báo cáo thành công',
+        message: 'Tệp "' + file.name + '" đã được lưu vào thư mục Google Drive hệ thống. Sao chép hoặc mở liên kết: ' + file.url,
+        confirmLabel: 'Mở tệp trên Drive',
+        onConfirm: function () {
+          if (file.url && /^https:\/\//i.test(String(file.url))) {
+            window.open(file.url, '_blank', 'noopener');
+          } else {
+            toast('Liên kết tệp không hợp lệ.', 'error');
+          }
+        }
+      });
+    });
+  }
+
+  // =========================================================================
+  // 5. QUẢN TRỊ HỆ THỐNG (NGƯỜI DÙNG, CONFIG, AUDIT_LOG, SAO LƯU & KIỂM THỬ)
+  // =========================================================================
+  function renderAdmin() {
+    setPageTitle('Quản trị & hệ thống');
+    var root = document.getElementById('appRoot');
+    var tabs = [
+      { id: 'users', label: 'Người dùng & phân quyền', show: isCityAdmin() },
+      { id: 'config', label: 'Cấu hình hệ thống', show: isCityAdmin() },
+      { id: 'audit', label: 'Nhật ký kiểm toán', show: isCityAdmin() || isAuditorOnly() },
+      { id: 'backup', label: 'Sao lưu & kiểm thử', show: isCityAdmin() }
+    ].filter(function (t) { return t.show; });
+
+    if (tabs.length === 0) {
+      root.innerHTML = '<div class="notice notice-warn">Tài khoản của bạn không có quyền truy cập khu vực quản trị hệ thống.</div>';
+      return;
+    }
+    if (!tabs.some(function (t) { return t.id === STATE.adminTab; })) STATE.adminTab = tabs[0].id;
+
+    root.innerHTML = '<div class="panel"><div class="tabs">' +
+      tabs.map(function (t) {
+        return '<button type="button" class="tab-btn ' + (STATE.adminTab === t.id ? 'active' : '') + '" onclick="STATE.adminTab=\'' + t.id + '\';renderAdmin()">' + esc(t.label) + '</button>';
+      }).join('') +
+      '</div><div id="adminBody">' + skeletonHtml() + '</div></div>';
+
+    if (STATE.adminTab === 'users') loadUsersTab();
+    else if (STATE.adminTab === 'config') loadConfigTab();
+    else if (STATE.adminTab === 'audit') loadAuditTab();
+    else if (STATE.adminTab === 'backup') loadBackupTab();
+  }
+
+  function loadUsersTab() {
+    callApi('apiListUsers', [{}, nonce()], function (rows) {
+      STATE.tableCache.USERS = rows || [];
+      var body = document.getElementById('adminBody');
+      if (!body) return;
+      var actorIsOwner = isOwnerAdmin();
+      var actorId = STATE.boot && STATE.boot.user ? String(STATE.boot.user.userId || '') : '';
+      body.innerHTML =
+        '<div class="notice" style="margin-bottom:12px">' +
+          'Chỉ tài khoản chủ sở hữu <strong class="mono">' + esc(OWNER_SUPER_ADMIN_EMAIL) + '</strong> được quyền thêm, sửa, khóa hoặc xóa tài khoản quản trị viên (<code>SUPER_ADMIN</code>, <code>CITY_ADMIN</code>). ' +
+          'Các Liên đội đăng nhập bằng tên không dấu (VD: <code class="mono">nk-thninhkieu</code>); mật khẩu được băm SHA-256 kèm salt.' +
+        '</div>' +
+        '<div class="toolbar"><div class="meta-line">Tổng cộng ' + rows.length + ' tài khoản được cấp quyền</div>' +
+        '<div class="toolbar-group">' +
+          '<button type="button" class="btn" onclick="doProvisionSchoolAccounts()">Đồng bộ tài khoản 239 LĐ</button>' +
+          '<button type="button" class="btn btn-primary" onclick="openUserForm(null)">+ Thêm tài khoản</button>' +
+        '</div></div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Tên đăng nhập / Email</th><th>Họ tên</th><th>Vai trò</th><th>Phạm vi</th><th>Trạng thái</th><th style="text-align:right">Thao tác</th></tr></thead><tbody>' +
+        rows.map(function (u) {
+          var id = escJsAttr(u.userId);
+          var act = u.active === true || String(u.active) === 'true';
+          var uRoles = Array.isArray(u.roles) ? u.roles : (function () { try { return JSON.parse(u.roles || '[]'); } catch (e) { return []; } })();
+          var emailStr = String(u.email || '').trim();
+          var unameStr = String(u.username || '').trim();
+          var isOwnerRow = emailStr.toLowerCase() === OWNER_SUPER_ADMIN_EMAIL;
+          var isAdminRow = isAdminRoleList(uRoles);
+          var canEditRow = isOwnerRow ? actorIsOwner : (!isAdminRow || actorIsOwner);
+          var canToggleRow = !isOwnerRow && (!isAdminRow || actorIsOwner) && String(u.userId) !== actorId;
+          var canDeleteRow = !isOwnerRow && (!isAdminRow || actorIsOwner) && String(u.userId) !== actorId;
+          var labelAttr = escJsAttr(unameStr || emailStr || u.fullName || u.userId);
+          return '<tr>' +
+            '<td class="mono">' +
+              (unameStr ? '<div style="font-weight:600;color:var(--navy)">' + esc(unameStr) + '</div>' : '') +
+              (emailStr ? '<div>' + esc(emailStr) + '</div>' : (unameStr ? '' : '<span style="color:var(--muted);font-style:italic">Chưa gắn Gmail</span>')) +
+              (isOwnerRow ? ' <span class="st st-approved" style="margin-left:4px">Chủ sở hữu</span>' : '') +
+            '</td>' +
+            '<td>' + esc(u.fullName) + '</td>' +
+            '<td>' + esc(uRoles.join(', ')) + '</td>' +
+            '<td class="mono">' + esc(Array.isArray(u.donViIds) ? u.donViIds.join(', ') : u.donViIds) + '</td>' +
+            '<td>' + (act ? '<span class="st st-approved">Hoạt động</span>' : '<span class="st st-danger">Đã khóa</span>') + '</td>' +
+            '<td class="actions-cell">' +
+              (canEditRow ? '<button type="button" class="btn-link" onclick="openUserForm(\'' + id + '\')">Sửa</button>' : '') +
+              (canToggleRow ? '<button type="button" class="btn-link ' + (act ? 'danger' : 'ok') + '" onclick="toggleUser(\'' + id + '\', ' + (!act) + ')">' + (act ? 'Khóa' : 'Mở khóa') + '</button>' : '') +
+              (canDeleteRow ? '<button type="button" class="btn-link danger" onclick="deleteUser(\'' + id + '\', \'' + labelAttr + '\')">Xóa</button>' : '') +
+            '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+
+  function doProvisionSchoolAccounts() {
+    callApi('apiProvisionSchoolAccounts', [nonce()], function (res) {
+      toast('Đã cấp bổ sung ' + (res.createdCount || 0) + ' tài khoản Liên đội.', 'ok');
+      loadUsersTab();
+    });
+  }
+
+  function syncUserEmailRequirement() {
+    var checked = Array.prototype.slice.call(document.querySelectorAll('.uRoleChk:checked')).map(function (c) { return c.value; });
+    var isAdmin = isAdminRoleList(checked);
+    var reqEl = document.getElementById('uEmailReq');
+    var hintEl = document.getElementById('uEmailHint');
+    if (reqEl) reqEl.style.display = isAdmin ? 'none' : '';
+    if (hintEl) {
+      hintEl.textContent = isAdmin
+        ? 'Không bắt buộc đối với quản trị viên (SUPER_ADMIN, CITY_ADMIN). Có thể bổ sung Gmail sau để đăng nhập qua Google OAuth.'
+        : 'Bắt buộc nhập Gmail hợp lệ đối với vai trò không phải quản trị viên.';
+    }
+  }
+
+  function openUserForm(userId) {
+    var u = userId ? (STATE.tableCache.USERS || []).filter(function (x) { return x.userId === userId; })[0] : null;
+    var uRoles = isOwnerAdmin() && !u ? ['CITY_ADMIN'] : ['SCHOOL_ADMIN'];
+    if (u) {
+      if (Array.isArray(u.roles)) {
+        uRoles = u.roles;
+      } else {
+        try { uRoles = JSON.parse(u.roles || '[]'); } catch (e) { uRoles = []; }
+      }
+    }
+    var uDv = u ? (Array.isArray(u.donViIds) ? u.donViIds.join(', ') : String(u.donViIds || '')) : '';
+    var uLd = u ? (Array.isArray(u.lienDoiIds) ? u.lienDoiIds.join(', ') : String(u.lienDoiIds || '')) : '';
+    var isOwnerRow = Boolean(u && String(u.email || '').trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL);
+    var actorIsOwner = isOwnerAdmin();
+
+    document.getElementById('formModalTitle').textContent = u ? 'Cập nhật tài khoản' : 'Thêm tài khoản mới';
+    document.getElementById('formModalBody').innerHTML =
+      '<div class="form-grid">' +
+        '<div class="form-field"><label class="form-label">Email Google<span id="uEmailReq" class="req">*</span></label>' +
+          '<input id="uEmail" class="input" type="email" value="' + esc(u ? (u.email || '') : '') + '" placeholder="Để trống nếu quản trị viên chưa gắn Gmail"' + (isOwnerRow ? ' disabled' : '') + ' />' +
+          '<div id="uEmailHint" style="font-size:11.5px;color:var(--muted);margin-top:4px"></div>' +
+        '</div>' +
+        '<div class="form-field"><label class="form-label">Họ và tên<span class="req">*</span></label><input id="uName" class="input" value="' + esc(u ? u.fullName : '') + '" /></div>' +
+        '<div class="form-field"><label class="form-label">Chức vụ</label><input id="uPos" class="input" value="' + esc(u ? u.position : '') + '" /></div>' +
+        '<div class="form-field"><label class="form-label">Số điện thoại</label><input id="uPhone" class="input" value="' + esc(u ? u.phone : '') + '" /></div>' +
+        '<div class="form-field full"><label class="form-label">Vai trò</label><div style="display:flex;flex-wrap:wrap;gap:12px">' +
+          Object.keys(ROLE_LABELS).map(function (r) {
+            var isAdmRole = r === 'SUPER_ADMIN' || r === 'CITY_ADMIN';
+            var dis = ((isAdmRole && !actorIsOwner) || (isOwnerRow && r === 'SUPER_ADMIN')) ? ' disabled' : '';
+            return '<label class="form-check"><input type="checkbox" class="uRoleChk" value="' + r + '" onchange="syncUserEmailRequirement()"' + (uRoles.indexOf(r) >= 0 ? ' checked' : '') + dis + ' /> ' + esc(ROLE_LABELS[r]) + '</label>';
+          }).join('') + '</div></div>' +
+        '<div class="form-field"><label class="form-label">Mã đơn vị (cách dấu phẩy)</label><input id="uDv" class="input mono" value="' + esc(uDv) + '" placeholder="DV-TPCT" /></div>' +
+        '<div class="form-field"><label class="form-label">Mã Liên đội (cách dấu phẩy)</label><input id="uLd" class="input mono" value="' + esc(uLd) + '" placeholder="LD-001" /></div>' +
+      '</div>';
+    document.getElementById('formModalFoot').innerHTML =
+      '<button type="button" class="btn" onclick="closeModal(\'formModal\')">Hủy</button>' +
+      '<button type="button" class="btn btn-primary" onclick="submitUserForm(\'' + escJsAttr(userId || '') + '\')">Lưu tài khoản</button>';
+    syncUserEmailRequirement();
+    openModal('formModal');
+  }
+
+  function submitUserForm(userId) {
+    var existing = userId ? (STATE.tableCache.USERS || []).filter(function (x) { return x.userId === userId; })[0] : null;
+    var roles = Array.prototype.slice.call(document.querySelectorAll('.uRoleChk:checked')).map(function (c) { return c.value; });
+    var dv = document.getElementById('uDv').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var ld = document.getElementById('uLd').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var payload = {
+      userId: userId || '',
+      email: document.getElementById('uEmail').value.trim(),
+      fullName: document.getElementById('uName').value.trim(),
+      position: document.getElementById('uPos').value.trim(),
+      phone: document.getElementById('uPhone').value.trim(),
+      roles: JSON.stringify(roles),
+      donViIds: JSON.stringify(dv),
+      lienDoiIds: JSON.stringify(ld),
+      active: existing ? (existing.active === true || String(existing.active) === 'true') : true
+    };
+    callApi('apiSaveUser', [payload, nonce()], function () {
+      toast('Đã lưu tài khoản người dùng.', 'ok');
+      closeModal('formModal');
+      loadUsersTab();
+    });
+  }
+
+  function toggleUser(userId, nextActive) {
+    showConfirm({
+      title: nextActive ? 'Kích hoạt lại tài khoản' : 'Tạm khóa tài khoản',
+      message: nextActive ? 'Tài khoản sẽ có thể đăng nhập trở lại.' : 'Tài khoản bị khóa sẽ không thể truy cập Web App.',
+      danger: !nextActive,
+      confirmLabel: nextActive ? 'Mở khóa' : 'Tạm khóa',
+      onConfirm: function () {
+        callApi('apiToggleUserActive', [userId, nextActive, nonce()], function () {
+          toast('Đã cập nhật trạng thái tài khoản.', 'ok');
+          loadUsersTab();
+        });
+      }
+    });
+  }
+
+  function deleteUser(userId, label) {
+    showConfirm({
+      title: 'Xóa tài khoản',
+      message: 'Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "' + label + '"? Thao tác này sẽ được ghi vào nhật ký kiểm toán.',
+      danger: true,
+      confirmLabel: 'Xóa tài khoản',
+      onConfirm: function () {
+        callApi('apiDeleteUser', [userId, nonce()], function () {
+          toast('Đã xóa tài khoản ' + label + '.', 'ok');
+          loadUsersTab();
+        });
+      }
+    });
+  }
+
+  function loadConfigTab() {
+    callApi('apiListRecords', ['CONFIG', {}, nonce()], function (rows) {
+      var body = document.getElementById('adminBody');
+      if (!body) return;
+      body.innerHTML = '<div class="notice">Trọng số chi tiết 1.1–8.3 và ngưỡng xếp loại thi đua được lưu cấu hình mềm để Hội đồng Đội TP xác nhận trước khi áp dụng chính thức.</div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Nhóm</th><th>Khóa cấu hình</th><th>Mô tả</th><th>Trạng thái</th><th class="mono">Cập nhật</th></tr></thead><tbody>' +
+        rows.map(function (c) {
+          return '<tr><td>' + esc(c.group) + '</td><td class="mono">' + esc(c.key) + '</td><td>' + esc(c.description) + '</td>' +
+            '<td>' + (c.isOfficial === true || String(c.isOfficial) === 'true' ? '<span class="st st-approved">Chính thức</span>' : '<span class="st st-revision">Chờ xác nhận</span>') + '</td>' +
+            '<td class="mono">' + esc(String(c.updatedAt || '').slice(0, 10)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+
+  function loadAuditTab() {
+    callApi('apiGetAuditLogs', [{ limit: 150 }, nonce()], function (rows) {
+      var body = document.getElementById('adminBody');
+      if (!body) return;
+      if (!rows || rows.length === 0) {
+        body.innerHTML = '<div class="empty-state"><h4>Chưa có nhật ký</h4></div>';
+        return;
+      }
+      body.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Người thao tác</th><th>Hành động</th><th>Bảng / Mã</th><th>Nội dung</th></tr></thead><tbody>' +
+        rows.map(function (l) {
+          return '<tr><td class="mono">' + esc(String(l.timestamp || '').replace('T', ' ').slice(0, 19)) + '</td>' +
+            '<td class="mono">' + esc(l.userEmail) + '</td>' +
+            '<td><strong>' + esc(l.action) + '</strong></td>' +
+            '<td class="mono">' + esc(l.tableName) + ' / ' + esc(l.recordId) + '</td>' +
+            '<td>' + esc(l.summary) + (l.reason ? ' · <em>' + esc(l.reason) + '</em>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+
+  function loadBackupTab() {
+    var body = document.getElementById('adminBody');
+    body.innerHTML = '<div class="toolbar"><div class="toolbar-group">' +
+      '<button type="button" class="btn btn-primary" onclick="doCreateBackup()">Sao lưu Google Spreadsheet</button>' +
+      '<button type="button" class="btn" onclick="doHealthCheck()">Kiểm tra sức khỏe 18 bảng</button>' +
+      '<button type="button" class="btn btn-blue" onclick="doRunTests()">Chạy bộ kiểm thử tự động</button>' +
+      '</div></div><div id="backupOut"></div><div id="backupListWrap" style="margin-top:14px">' + skeletonHtml() + '</div>';
+
+    callApi('apiListBackups', [nonce()], function (files) {
+      var wrap = document.getElementById('backupListWrap');
+      if (!wrap) return;
+      if (!files || files.length === 0) {
+        wrap.innerHTML = '<div class="empty-state"><h4>Chưa có bản sao lưu nào</h4><p>Nhấn "Sao lưu Google Spreadsheet" để tạo bản sao dự phòng đầu tiên lên Google Drive.</p></div>';
+        return;
+      }
+      wrap.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tên bản sao lưu</th><th>Ngày tạo</th><th style="text-align:right">Thao tác</th></tr></thead><tbody>' +
+        files.map(function (f) {
+          return '<tr><td><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.name) + '</a></td>' +
+            '<td class="mono">' + esc(String(f.createdAt).replace('T', ' ').slice(0, 19)) + '</td>' +
+            '<td class="actions-cell">' +
+              (isSuperAdmin() ? '<button type="button" class="btn-link danger" onclick="doRestore(\'' + escJsAttr(f.fileId) + '\')">Phục hồi</button>' : '') +
+            '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+
+  function doCreateBackup() {
+    callApi('apiCreateBackup', ['ThuCong', nonce()], function (b) {
+      toast('Đã tạo bản sao lưu: ' + b.name, 'ok');
+      loadBackupTab();
+    });
+  }
+
+  function doRestore(fileId) {
+    showConfirm({
+      title: 'Phục hồi dữ liệu từ bản sao lưu',
+      message: 'Hệ thống sẽ tự động tạo bản sao dự phòng PreRestore trước khi ghi đè 18 bảng. Nhập chính xác chuỗi PHUC_HOI_DU_LIEU để xác nhận.',
+      requireText: true,
+      singleLine: true,
+      exactMatch: 'PHUC_HOI_DU_LIEU',
+      textLabel: 'Chuỗi xác nhận',
+      placeholder: 'PHUC_HOI_DU_LIEU',
+      danger: true,
+      confirmLabel: 'Phục hồi ngay',
+      onConfirm: function (txt) {
+        callApi('apiRestoreBackup', [fileId, txt, nonce()], function (res) {
+          toast('Đã phục hồi ' + res.restoredTablesCount + ' bảng thành công.', 'ok');
+          reloadBootstrapThen(function () { loadBackupTab(); });
+        });
+      }
+    });
+  }
+
+  function doHealthCheck() {
+    callApi('apiCheckSystemHealth', [nonce()], function (h) {
+      document.getElementById('backupOut').innerHTML =
+        '<div class="notice ' + (h.healthy ? 'notice-ok' : 'notice-danger') + '">' +
+        '<strong>Sức khỏe hệ thống:</strong> ' + (h.healthy ? 'Ổn định (đủ 18/18 bảng)' : 'Thiếu bảng: ' + h.missingSheets.join(', ')) +
+        ' · Thư mục Backup: ' + (h.hasBackupFolder ? 'Có' : 'Chưa') +
+        ' · Thư mục Export: ' + (h.hasExportFolder ? 'Có' : 'Chưa') +
+        ' · Khóa Gemini AI: ' + (h.hasGeminiKey ? 'Đã cấu hình' : 'Chưa cấu hình (tùy chọn)') + '</div>';
+    });
+  }
+
+  function doRunTests() {
+    callApi('apiRunTestSuite', [nonce()], function (res) {
+      document.getElementById('backupOut').innerHTML =
+        '<div class="notice ' + (res.failed === 0 ? 'notice-ok' : 'notice-danger') + '"><strong>Kết quả kiểm thử tự động: ' + res.passed + '/' + res.total + ' đạt</strong></div>' +
+        '<div class="table-wrap" style="margin-bottom:12px"><table><thead><tr><th>Mã</th><th>Kịch bản</th><th>Kết quả</th><th>Chi tiết</th></tr></thead><tbody>' +
+        res.results.map(function (r) {
+          return '<tr><td class="mono">' + esc(r.id) + '</td><td>' + esc(r.title) + '</td>' +
+            '<td>' + (r.passed ? '<span class="st st-approved">Đạt</span>' : '<span class="st st-danger">Lỗi</span>') + '</td>' +
+            '<td class="mono">' + esc(r.detail) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+  }
+
+  // =========================================================================
+  // KHỞI ĐỘNG HỆ THỐNG
+  // =========================================================================
+  function updateTopUser() {
+    var u = STATE.boot.user;
+    var roleText = (u.roles || []).map(function (r) { return ROLE_LABELS[r] || r; }).join(', ');
+    document.getElementById('userInfo').innerHTML = '<strong>' + esc(u.fullName || u.email) + '</strong> · ' + esc(roleText) + ' · ' + esc(STATE.boot.schoolYear);
+    document.getElementById('sidebarYear').textContent = 'Năm học ' + STATE.boot.schoolYear;
+    var adminBtn = document.getElementById('navAdminBtn');
+    if (adminBtn) adminBtn.style.display = (isCityAdmin() || isAuditorOnly()) ? '' : 'none';
+  }
+
+  // Đóng modal khi nhấn ESC
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      closeModal('formModal');
+      closeModal('confirmModal');
+      toggleSidebar(false);
+    }
+  });
+
+  // Boot thật qua google.script.run (KHÔNG có fallback dữ liệu giả)
+  callApi('apiGetBootstrap', [], function (data) {
+    STATE.boot = data;
+    updateTopUser();
+    renderDashboard();
+  }, function (err) {
+    document.getElementById('userInfo').textContent = 'Chưa xác thực';
+    document.getElementById('appRoot').innerHTML =
+      '<div class="panel"><div class="notice notice-danger"><strong>Không thể khởi động hệ thống:</strong> ' + esc(err) +
+      '</div><p style="font-size:13px;color:var(--muted)">Vui lòng đăng nhập đúng tài khoản Google đã được Hội đồng Đội TP Cần Thơ cấp quyền trong bảng USERS, hoặc chạy hàm <code>setupSystem()</code> trong trình soạn thảo Apps Script.</p>' +
+      '<button type="button" class="btn btn-primary" onclick="location.reload()">Tải lại trang</button></div>';
+  });
+</script>

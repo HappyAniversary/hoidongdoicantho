@@ -65,6 +65,12 @@ export interface StructuredReportData {
   metrics: ReportOperationalMetric[];
   childComparison: ReportUnitComparisonRow[];
   missingLienDoiNames: string[];
+  missingLienDois: Array<{
+    lienDoiId: string;
+    maLienDoi: string;
+    tenLienDoi: string;
+    tenDonVi: string;
+  }>;
   pendingRevisionCount: number;
   unremediatedInspectionCount: number;
   coThieuDuLieu: boolean;
@@ -273,9 +279,16 @@ export function buildStructuredReport(
   const dmNhanRong = dmRows.filter((r) => r.khaNangNhanRong).length;
 
   // Liên đội thiếu hồ sơ tổ chức Đội & bản ghi NEED_REVISION
-  const missingLienDoiNames = activeLDs
+  const wardNameById = new Map(db.DON_VI.map((d) => [d.donViId, d.tenDonVi]));
+  const missingLienDois = activeLDs
     .filter((l) => !tcRows.some((r) => r.lienDoiId === l.lienDoiId))
-    .map((l) => l.tenLienDoi);
+    .map((l) => ({
+      lienDoiId: l.lienDoiId,
+      maLienDoi: l.maLienDoi,
+      tenLienDoi: l.tenLienDoi,
+      tenDonVi: wardNameById.get(l.donViId) || l.donViId,
+    }));
+  const missingLienDoiNames = missingLienDois.map((l) => l.tenLienDoi);
 
   const reviewTables = [
     db.TO_CHUC_DOI,
@@ -682,6 +695,7 @@ export function buildStructuredReport(
     metrics,
     childComparison,
     missingLienDoiNames,
+    missingLienDois,
     pendingRevisionCount,
     unremediatedInspectionCount,
     coThieuDuLieu: missingLienDoiNames.length > 0 || score.noDataCriteriaCount > 0,

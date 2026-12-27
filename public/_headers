@@ -1,0 +1,26 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+  Link: <https://identitytoolkit.googleapis.com>; rel=preconnect; crossorigin
+  Link: <https://securetoken.googleapis.com>; rel=preconnect; crossorigin
+  Link: <https://firestore.googleapis.com>; rel=preconnect; crossorigin
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+  Link: <https://identitytoolkit.googleapis.com>; rel=preconnect; crossorigin
+  Link: <https://securetoken.googleapis.com>; rel=preconnect; crossorigin
+  Link: <https://firestore.googleapis.com>; rel=preconnect; crossorigin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon.svg
+  Cache-Control: public, max-age=604800
+
+/favicon.ico
+  Cache-Control: public, max-age=604800

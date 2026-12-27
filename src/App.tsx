@@ -3,25 +3,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   browserLocalPersistence,
   browserSessionPersistence,
   onAuthStateChanged,
   setPersistence,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
-import { auth, googleProvider, testConnection, usernameToAuthEmail } from './firebase';
+import { auth, googleProvider, usernameToAuthEmail } from './firebase';
 import {
   BUSINESS_TABLES,
   CloudUserBinding,
   buildAcademicYearOptions,
   changeOwnCloudPassword,
+  deleteCloudReport,
   deleteCloudUser,
   fetchCloudDatabaseState,
   fetchCloudDispatchReceipts,
+  fetchCloudReportsAndScoring,
   getOrBootstrapUserBinding,
   isValidAcademicYearPair,
   mapFirebaseAuthError,
@@ -39,6 +40,7 @@ import {
   saveCloudScoringRun,
   saveCloudSystemConfig,
   saveCloudUserAndBinding,
+  signInWithEmailJitterRetry,
   syncCatalogAndDataToCloud,
   writeCloudAuditLog,
 } from './services/firebaseSync';
@@ -110,14 +112,33 @@ import {
 } from './services/schoolAccounts';
 import { FeedbackBanner, Modal } from './components/SharedUI';
 import { LoginScreen } from './components/LoginScreen';
-import { DashboardsView } from './components/views/DashboardsView';
-import { VanBanView } from './components/views/VanBanView';
-import { DataModuleKey, DataModulesView } from './components/views/DataModulesView';
-import { ParsedDirectoryRow, UnitDirectoryPanel } from './components/views/UnitDirectoryPanel';
-import { ScoringView } from './components/views/ScoringView';
-import { ReportsView } from './components/views/ReportsView';
-import { AdminSystemView } from './components/views/AdminSystemView';
-import { AppsScriptHubView } from './components/views/AppsScriptHubView';
+import type { DataModuleKey } from './components/views/DataModulesView';
+import type { ParsedDirectoryRow } from './components/views/UnitDirectoryPanel';
+
+const loadDashboardsView = () =>
+  import('./components/views/DashboardsView').then((m) => ({ default: m.DashboardsView }));
+const DashboardsView = React.lazy(loadDashboardsView);
+const VanBanView = React.lazy(() =>
+  import('./components/views/VanBanView').then((m) => ({ default: m.VanBanView }))
+);
+const DataModulesView = React.lazy(() =>
+  import('./components/views/DataModulesView').then((m) => ({ default: m.DataModulesView }))
+);
+const UnitDirectoryPanel = React.lazy(() =>
+  import('./components/views/UnitDirectoryPanel').then((m) => ({ default: m.UnitDirectoryPanel }))
+);
+const ScoringView = React.lazy(() =>
+  import('./components/views/ScoringView').then((m) => ({ default: m.ScoringView }))
+);
+const ReportsView = React.lazy(() =>
+  import('./components/views/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const AdminSystemView = React.lazy(() =>
+  import('./components/views/AdminSystemView').then((m) => ({ default: m.AdminSystemView }))
+);
+const AppsScriptHubView = React.lazy(() =>
+  import('./components/views/AppsScriptHubView').then((m) => ({ default: m.AppsScriptHubView }))
+);
 
 const PENDING_UNIT_TAG = '[TU_KHAI_BAO_CHO_DUYET]';
 
@@ -365,17 +386,34 @@ export default function App() {
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [nextAcademicYearInput, setNextAcademicYearInput] = useState('');
 
+  // Ngăn lỗi gọi trùng 2 lần Firestore (Double-Fetch Race) giữa handleLoginSubmit và onAuthStateChanged
+  const manualAuthInProgressRef = useRef(false);
+  const dbRef = useRef(db);
+  dbRef.current = db;
+  const loadedReportsYearsRef = useRef<Set<string>>(new Set());
+
+  // Tự động prefetch chunk Dashboard khi người dùng đang gõ tài khoản ở màn hình Đăng nhập
   useEffect(() => {
-    void testConnection();
+    if (authUserId) return;
+    const timer = window.setTimeout(() => {
+      void loadDashboardsView().catch(() => {});
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [authUserId]);
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      if (!fbUser) return;
+      if (!fbUser || manualAuthInProgressRef.current) return;
       void (async () => {
         try {
-          const binding = await getOrBootstrapUserBinding(db.USERS);
+          const currentDb = dbRef.current;
+          const binding = await getOrBootstrapUserBinding(currentDb.USERS);
           if (!binding || !binding.active) return;
           setCloudBinding(binding);
           setCloudMode('CLOUD');
-          const res = await fetchCloudDatabaseState(db, binding);
+          const res = await fetchCloudDatabaseState(currentDb, binding, {
+            includeReportsAndScoring: false,
+          });
           if (res.bootstrapped) {
             setDb(res.state);
           }
@@ -386,15 +424,78 @@ export default function App() {
       })();
     });
     return unsubscribe;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Lazy-load dữ liệu Báo cáo (`reports`) và Chấm điểm (`scoringRuns`) đúng phạm vi RBAC chỉ khi người dùng mở tab tương ứng
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    } catch {
-      // Ignore quota errors
-    }
+    if (cloudMode !== 'CLOUD' || !cloudBinding || !auth.currentUser) return;
+    if (activeNav !== 'reports' && activeNav !== 'scoring') return;
+    const cacheKey = `${cloudBinding.uid}:${db.schoolYear}`;
+    if (loadedReportsYearsRef.current.has(cacheKey)) return;
+    loadedReportsYearsRef.current.add(cacheKey);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { reports, scoringRuns } = await fetchCloudReportsAndScoring(
+          cloudBinding,
+          db.schoolYear
+        );
+        if (cancelled) return;
+        setDb((prev) => ({
+          ...prev,
+          BAO_CAO: [
+            ...reports,
+            ...prev.BAO_CAO.filter((r) => r.schoolYear && r.schoolYear !== db.schoolYear),
+          ],
+          CHAM_DIEM: [
+            ...scoringRuns,
+            ...prev.CHAM_DIEM.filter((r) => r.schoolYear && r.schoolYear !== db.schoolYear),
+          ],
+        }));
+      } catch {
+        loadedReportsYearsRef.current.delete(cacheKey);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudMode, cloudBinding, activeNav, db.schoolYear]);
+
+  // Debounce ghi localStorage (1.5s + requestIdleCallback + chốt khi đóng tab) tránh nghẽn Main Thread mỗi lần gõ phím
+  useEffect(() => {
+    let idleHandle: number | null = null;
+    const persistNow = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(dbRef.current));
+      } catch {
+        // Ignore quota errors
+      }
+    };
+    const timer = window.setTimeout(() => {
+      const ric = (
+        window as unknown as {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        }
+      ).requestIdleCallback;
+      if (typeof ric === 'function') {
+        idleHandle = ric(persistNow, { timeout: 2000 });
+      } else {
+        persistNow();
+      }
+    }, 1500);
+
+    const handlePageHide = () => persistNow();
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', handlePageHide);
+      if (idleHandle !== null) {
+        const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void })
+          .cancelIdleCallback;
+        if (typeof cic === 'function') cic(idleHandle);
+      }
+    };
   }, [db]);
 
   const authenticatedUser: UserAccount | null = useMemo(() => {
@@ -477,8 +578,12 @@ export default function App() {
         };
         const res = await fetchCloudDatabaseState(snapshotForFetch, cloudBinding, {
           schoolYear: targetYear,
+          includeReportsAndScoring: activeNav === 'reports' || activeNav === 'scoring',
         });
         if (res.bootstrapped) {
+          if (activeNav === 'reports' || activeNav === 'scoring') {
+            loadedReportsYearsRef.current.add(`${cloudBinding.uid}:${targetYear}`);
+          }
           setDb(res.state);
         }
       } catch (err) {
@@ -900,34 +1005,89 @@ export default function App() {
     coThieu: boolean,
     source: 'USER' | 'AI_ASSISTED',
     options?: {
+      existingReportId?: string;
+      status?: WorkflowStatus;
       phamVi?: 'LIEN_DOI' | 'XA_PHUONG' | 'THANH_PHO';
       donViId?: string;
       lienDoiId?: string;
       ghiChuThieuDuLieu?: string;
     }
-  ) {
+  ): string | void {
     if (!assertEditableSchoolYear()) return;
-    const id = `BC-${Date.now().toString(36).toUpperCase()}`;
     const now = new Date().toISOString();
     const targetScope = options?.phamVi || 'THANH_PHO';
+    const actorIdentity = activeUser.email || activeUser.username || activeUser.userId;
+
+    // Tự động gắn donViId cha khi lưu báo cáo cấp Liên đội để cấp Xã/Phường tra cứu & xét duyệt được
+    const resolvedDonViId =
+      options?.donViId ||
+      (targetScope === 'LIEN_DOI' && options?.lienDoiId
+        ? db.LIEN_DOI.find((l) => l.lienDoiId === options.lienDoiId)?.donViId
+        : undefined);
+
+    const existing = options?.existingReportId
+      ? db.BAO_CAO.find((r) => r.baoCaoId === options.existingReportId)
+      : undefined;
+
+    if (existing) {
+      if ((existing.status === 'APPROVED' || existing.status === 'LOCKED') && !isCityLevel(activeUser)) {
+        notify('error', 'Báo cáo đã được xác nhận / khóa, không thể ghi đè. Hãy lưu thành bản mới.');
+        return;
+      }
+      const nextStatus: WorkflowStatus = options?.status || existing.status || 'DRAFT';
+      const updatedReport = {
+        ...existing,
+        loaiBaoCao: reportType,
+        tieuDe: title,
+        phamVi: existing.phamVi,
+        donViId: resolvedDonViId || existing.donViId,
+        lienDoiId: options?.lienDoiId || existing.lienDoiId,
+        phanASoLieuJson: phanAJson,
+        phanBThuyetMinh: phanB,
+        nguonDuThao: source,
+        coThieuDuLieu: coThieu,
+        ghiChuThieuDuLieu: options?.ghiChuThieuDuLieu,
+        status: nextStatus,
+        submittedAt: nextStatus === 'SUBMITTED' ? now : existing.submittedAt,
+        updatedBy: actorIdentity,
+        updatedAt: now,
+        version: Number(existing.version || 1) + 1,
+      };
+      setDb((prev) => ({
+        ...prev,
+        BAO_CAO: prev.BAO_CAO.map((r) => (r.baoCaoId === existing.baoCaoId ? updatedReport : r)),
+        AUDIT_LOG: appendAudit(prev, {
+          action: nextStatus === 'SUBMITTED' ? 'SUBMIT' : 'UPDATE',
+          tableName: 'BAO_CAO',
+          recordId: existing.baoCaoId,
+          summary: `Cập nhật báo cáo ${existing.baoCaoId} (${reportType} — ${nextStatus})`,
+        }),
+      }));
+      persistCloud(() => saveCloudReport(updatedReport, true), 'cập nhật báo cáo');
+      return existing.baoCaoId;
+    }
+
+    const id = `BC-${Date.now().toString(36).toUpperCase()}`;
+    const initialStatus: WorkflowStatus = options?.status || 'DRAFT';
     const newReport = {
       baoCaoId: id,
       loaiBaoCao: reportType,
       tieuDe: title,
       schoolYear: db.schoolYear,
       phamVi: targetScope,
-      donViId: options?.donViId,
+      donViId: resolvedDonViId,
       lienDoiId: options?.lienDoiId,
       phanASoLieuJson: phanAJson,
       phanBThuyetMinh: phanB,
       nguonDuThao: source,
       coThieuDuLieu: coThieu,
       ghiChuThieuDuLieu: options?.ghiChuThieuDuLieu,
-      status: 'DRAFT' as const,
+      status: initialStatus,
       recordStatus: 'ACTIVE' as const,
-      createdBy: activeUser.email || activeUser.username || activeUser.userId,
+      createdBy: actorIdentity,
       createdAt: now,
-      updatedBy: activeUser.email || activeUser.username || activeUser.userId,
+      submittedAt: initialStatus === 'SUBMITTED' ? now : undefined,
+      updatedBy: actorIdentity,
       updatedAt: now,
       version: 1,
     };
@@ -935,13 +1095,100 @@ export default function App() {
       ...prev,
       BAO_CAO: [newReport, ...prev.BAO_CAO],
       AUDIT_LOG: appendAudit(prev, {
-        action: 'CREATE',
+        action: initialStatus === 'SUBMITTED' ? 'SUBMIT' : 'CREATE',
         tableName: 'BAO_CAO',
         recordId: id,
-        summary: `Lưu báo cáo ${reportType} (${targetScope})`,
+        summary: `Lưu báo cáo ${reportType} (${targetScope} — ${initialStatus})`,
       }),
     }));
-    persistCloud(() => saveCloudReport(newReport), 'lưu báo cáo');
+    persistCloud(() => saveCloudReport(newReport, false), 'lưu báo cáo');
+    return id;
+  }
+
+  function handleTransitionSavedReportStatus(baoCaoId: string, nextStatus: WorkflowStatus) {
+    if (!assertEditableSchoolYear()) return;
+    const target = db.BAO_CAO.find((r) => r.baoCaoId === baoCaoId);
+    if (!target) return;
+    if (target.status === 'LOCKED' && !isCityLevel(activeUser)) {
+      notify('error', 'Báo cáo đã khóa số liệu, chỉ Hội đồng Đội thành phố mới được thay đổi.');
+      return;
+    }
+    const now = new Date().toISOString();
+    const actorIdentity = activeUser.email || activeUser.username || activeUser.userId;
+    const updatedReport = {
+      ...target,
+      status: nextStatus,
+      submittedAt: nextStatus === 'SUBMITTED' ? now : target.submittedAt,
+      approvedBy: nextStatus === 'APPROVED' ? actorIdentity : target.approvedBy,
+      approvedAt: nextStatus === 'APPROVED' ? now : target.approvedAt,
+      lockedBy: nextStatus === 'LOCKED' ? actorIdentity : target.lockedBy,
+      lockedAt: nextStatus === 'LOCKED' ? now : target.lockedAt,
+      updatedBy: actorIdentity,
+      updatedAt: now,
+      version: Number(target.version || 1) + 1,
+    };
+    setDb((prev) => ({
+      ...prev,
+      BAO_CAO: prev.BAO_CAO.map((r) => (r.baoCaoId === baoCaoId ? updatedReport : r)),
+      AUDIT_LOG: appendAudit(prev, {
+        action:
+          nextStatus === 'LOCKED'
+            ? 'LOCK'
+            : nextStatus === 'APPROVED'
+            ? 'APPROVE'
+            : nextStatus === 'SUBMITTED'
+            ? 'SUBMIT'
+            : 'UPDATE',
+        tableName: 'BAO_CAO',
+        recordId: baoCaoId,
+        summary: `Chuyển trạng thái báo cáo ${baoCaoId}: ${target.status} → ${nextStatus}`,
+      }),
+    }));
+    persistCloud(
+      async () => {
+        await saveCloudReport(updatedReport, true);
+        await writeCloudAuditLog(
+          nextStatus === 'APPROVED' ? 'APPROVE' : nextStatus === 'LOCKED' ? 'LOCK' : 'SUBMIT',
+          'BAO_CAO',
+          baoCaoId,
+          `Chuyển trạng thái báo cáo ${baoCaoId} sang ${nextStatus}`
+        );
+      },
+      `cập nhật trạng thái báo cáo ${baoCaoId}`
+    );
+    const statusText =
+      nextStatus === 'SUBMITTED'
+        ? 'Đã gửi báo cáo chính thức lên cấp trên.'
+        : nextStatus === 'APPROVED'
+        ? 'Đã phê duyệt xác nhận báo cáo.'
+        : nextStatus === 'LOCKED'
+        ? 'Đã chốt khóa báo cáo.'
+        : nextStatus === 'NEED_REVISION'
+        ? 'Đã chuyển báo cáo sang trạng thái Yêu cầu bổ sung.'
+        : `Đã chuyển báo cáo sang trạng thái ${nextStatus}.`;
+    notify('success', statusText);
+  }
+
+  function handleDeleteSavedReport(baoCaoId: string) {
+    if (!assertEditableSchoolYear()) return;
+    const target = db.BAO_CAO.find((r) => r.baoCaoId === baoCaoId);
+    if (!target) return;
+    if ((target.status === 'APPROVED' || target.status === 'LOCKED') && !isCityLevel(activeUser)) {
+      notify('error', 'Không thể xóa báo cáo đã được phê duyệt hoặc đã khóa.');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      BAO_CAO: prev.BAO_CAO.filter((r) => r.baoCaoId !== baoCaoId),
+      AUDIT_LOG: appendAudit(prev, {
+        action: 'DELETE',
+        tableName: 'BAO_CAO',
+        recordId: baoCaoId,
+        summary: `Xóa báo cáo ${baoCaoId} (${target.tieuDe})`,
+      }),
+    }));
+    persistCloud(() => deleteCloudReport(baoCaoId), `xóa báo cáo ${baoCaoId}`);
+    notify('info', `Đã xóa báo cáo ${baoCaoId}.`);
   }
 
   function handleAddUser(u: Omit<UserAccount, 'userId' | 'createdAt' | 'updatedAt'>) {
@@ -1240,15 +1487,16 @@ export default function App() {
       return;
     }
 
-    // 1. Try Firebase Auth Email/Password first (real multi-device cloud auth)
+    // 1. Try Firebase Auth Email/Password first (real multi-device cloud auth, deduplicated & jitter-retried for 400 CCU)
     const authEmail = usernameToAuthEmail(identifier);
     if (authEmail) {
+      manualAuthInProgressRef.current = true;
       try {
         await setPersistence(
           auth,
           remember ? browserLocalPersistence : browserSessionPersistence
         );
-        await signInWithEmailAndPassword(auth, authEmail, password);
+        await signInWithEmailJitterRetry(authEmail, password);
         const binding = await getOrBootstrapUserBinding(db.USERS);
         if (!binding) {
           await signOut(auth);
@@ -1260,7 +1508,10 @@ export default function App() {
           setLoginError('Tài khoản đang bị tạm khóa. Vui lòng liên hệ Hội đồng Đội TP Cần Thơ.');
           return;
         }
-        const loaded = await fetchCloudDatabaseState(db, binding);
+        loadedReportsYearsRef.current.clear();
+        const loaded = await fetchCloudDatabaseState(db, binding, {
+          includeReportsAndScoring: false,
+        });
         const nextDb = loaded.state;
         const target =
           nextDb.USERS.find((u) => u.userId === binding.userId) ||
@@ -1288,8 +1539,8 @@ export default function App() {
         setAuthUserId(resolvedUser.userId);
         setActiveNav(getDefaultNavForUser(resolvedUser));
         setMobileMenuOpen(false);
-        void markCloudLastLogin(resolvedUser.userId);
-        void writeCloudAuditLog('UPDATE', 'USERS', resolvedUser.userId, `Đăng nhập Cloud (${resolvedUser.username || resolvedUser.email}).`);
+        // Hoãn & tiết lưu ghi lastLoginAt (0 lượt ghi ở giây đăng nhập cao điểm 400 CCU)
+        markCloudLastLogin(resolvedUser.userId, resolvedUser.lastLoginAt);
         setFeedback({
           type: 'success',
           message: `Xin chào ${resolvedUser.fullName} (${resolvedUser.roles.map((r) => ROLE_LABELS[r]).join(', ')}) — đã đồng bộ Cloud.`,
@@ -1305,6 +1556,8 @@ export default function App() {
           setLoginError(mapFirebaseAuthError(err));
           return;
         }
+      } finally {
+        manualAuthInProgressRef.current = false;
       }
     }
 
@@ -1371,6 +1624,7 @@ export default function App() {
   async function handleGoogleSignIn(stayOnCurrentTab = false) {
     setLoginError('');
     setGoogleLoading(true);
+    manualAuthInProgressRef.current = true;
     const reportErr = (msg: string) => {
       if (stayOnCurrentTab) notify('error', msg);
       else setLoginError(msg);
@@ -1400,8 +1654,11 @@ export default function App() {
       if (binding) {
         setCloudBinding(binding);
         setCloudMode('CLOUD');
+        loadedReportsYearsRef.current.clear();
         try {
-          const loaded = await fetchCloudDatabaseState(db, binding);
+          const loaded = await fetchCloudDatabaseState(db, binding, {
+            includeReportsAndScoring: stayOnCurrentTab && (activeNav === 'reports' || activeNav === 'scoring'),
+          });
           nextDb = loaded.state;
         } catch (readErr) {
           console.warn('Initial cloud load warning:', readErr);
@@ -1427,8 +1684,7 @@ export default function App() {
       if (!stayOnCurrentTab) {
         setActiveNav(getDefaultNavForUser(target));
       }
-      void markCloudLastLogin(target.userId);
-      void writeCloudAuditLog('UPDATE', 'USERS', target.userId, `Đăng nhập Google (${email}).`);
+      markCloudLastLogin(target.userId, target.lastLoginAt);
       setFeedback({
         type: syncWarning ? 'info' : 'success',
         message: stayOnCurrentTab
@@ -1441,12 +1697,14 @@ export default function App() {
         reportErr(`Không thể đăng nhập bằng Google: ${msg}`);
       }
     } finally {
+      manualAuthInProgressRef.current = false;
       setGoogleLoading(false);
     }
   }
 
   function handleLogout() {
     clearAuthSession();
+    loadedReportsYearsRef.current.clear();
     void signOut(auth).catch(() => {});
     setCloudMode('LOCAL');
     setCloudBinding(null);
@@ -1640,11 +1898,14 @@ export default function App() {
     setCloudBusy(true);
     setCloudProgress(`Đang làm mới dữ liệu Năm học ${db.schoolYear} từ Cloud...`);
     try {
+      loadedReportsYearsRef.current.delete(`${cloudBinding.uid}:${db.schoolYear}`);
       const res = await fetchCloudDatabaseState(db, cloudBinding, {
         schoolYear: db.schoolYear,
         forceRefreshCatalog: true,
+        includeReportsAndScoring: true,
       });
       if (res.bootstrapped) {
+        loadedReportsYearsRef.current.add(`${cloudBinding.uid}:${db.schoolYear}`);
         setDb(res.state);
         notify('success', `Đã làm mới toàn bộ danh mục và dữ liệu Năm học ${db.schoolYear} từ Cloud Firestore.`);
       } else {
@@ -2416,6 +2677,13 @@ export default function App() {
           )}
           <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
+          <Suspense
+            fallback={
+              <div className="bg-white border border-[#DCE5F0] rounded-lg p-8 text-center text-xs text-[#52667A]">
+                Đang tải phân hệ làm việc...
+              </div>
+            }
+          >
           {activeNav === 'dash-city' && (
             <DashboardsView db={db} user={activeUser} level="CITY" onNavigate={(k) => setActiveNav(k as NavKey)} />
           )}
@@ -2475,6 +2743,8 @@ export default function App() {
               user={activeUser}
               readOnly={isReadOnlyYear}
               onSaveReport={handleSaveReport}
+              onTransitionReportStatus={handleTransitionSavedReportStatus}
+              onDeleteReport={handleDeleteSavedReport}
               onNotify={notify}
             />
           )}
@@ -2560,6 +2830,7 @@ export default function App() {
             />
           )}
           {activeNav === 'apps-script' && <AppsScriptHubView onNotify={notify} />}
+          </Suspense>
         </main>
       </div>
 

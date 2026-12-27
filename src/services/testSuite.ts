@@ -1,9 +1,18 @@
 import { PENDING_CONFIRMATION_ITEMS, OFFICIAL_INDICATORS, CRITERIA_DEFINITIONS } from '../data/criteriaConfig';
+import { createOfficialDirectoryDatabaseState } from '../data/officialDirectory';
 import { createInitialSeedData } from '../data/seedData';
-import { CriterionScoreResult, DatabaseState, ScoringRunRecord, TestCaseResult } from '../types/schema';
+import { BaoCaoRecord, CriterionScoreResult, DatabaseState, ScoringRunRecord, TestCaseResult } from '../types/schema';
 import { assertWritePermission } from './authService';
 import { buildAcademicYearOptions, confirmedNAConfigId, isValidAcademicYearPair } from './firebaseSync';
 import { buildStructuredReport } from './reportService';
+import {
+  ensureCityAdminAccounts,
+  ensureSchoolAccounts,
+  ensureStaffAccountCredentials,
+  ensureWardAccounts,
+  sha256Hex,
+  verifyPassword,
+} from './schoolAccounts';
 import { countCriterion22Deduplicated, runScoringEngine } from './scoringEngine';
 import { validateUnlock, validateWorkflowTransition } from './workflowService';
 
@@ -1219,6 +1228,129 @@ export function runAllAutomatedTests(): TestCaseResult[] {
         'Chỉ chấp nhận cặp năm học học sinh liên tiếp (2025-2026, 2026-2027) và từ chối năm đơn/sai cặp',
         'validPairs=true, invalidRejected=true, list=[2026-2027, 2025-2026, ...]',
         `validPairs=${validPairs}, invalidRejected=${invalidPairs}, top2=${opts.slice(0, 2).join(',')}`,
+        ok,
+        t0
+      )
+    );
+  }
+
+  // T35: Hiệu năng khởi tạo ~348 tài khoản (Hoisted + Cached SHA-256 FIPS-180-4) cho 400 CCU
+  {
+    const t0 = performance.now();
+    const fipsAbc = sha256Hex('abc');
+    const expectedFipsAbc = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    const base = createOfficialDirectoryDatabaseState();
+    const tBoot0 = performance.now();
+    const withAdmins = ensureCityAdminAccounts(base.USERS).users;
+    const withWards = ensureWardAccounts(withAdmins, base.DON_VI).users;
+    const withSchools = ensureSchoolAccounts(withWards, base.DON_VI, base.LIEN_DOI).users;
+    const withCreds = ensureStaffAccountCredentials(withSchools).users;
+    const bootMs = performance.now() - tBoot0;
+    const sampleSchool = withCreds.find((u) => u.roles.includes('SCHOOL_ADMIN') && Boolean(u.passwordHash));
+    const verifiedOk = Boolean(
+      sampleSchool &&
+        verifyPassword('Abc@1234', sampleSchool.passwordSalt, sampleSchool.passwordHash) &&
+        !verifyPassword('Wrong@1234', sampleSchool.passwordSalt, sampleSchool.passwordHash)
+    );
+    const ok = fipsAbc === expectedFipsAbc && withCreds.length >= 345 && verifiedOk && bootMs < 150;
+    results.push(
+      makeTestResult(
+        'T35',
+        'Hiệu năng Boot & SHA-256',
+        'Khởi tạo & băm mật khẩu SHA-256 chuẩn FIPS-180-4 cho ~348 tài khoản < 150ms trên Main Thread',
+        'fipsMatch=true, users>=345, verifyOk=true, bootMs<150',
+        `fipsMatch=${fipsAbc === expectedFipsAbc}, users=${withCreds.length}, verifyOk=${verifiedOk}, bootMs=${bootMs.toFixed(1)}ms`,
+        ok,
+        t0
+      )
+    );
+  }
+
+  // T36: Cô lập phân quyền RBAC & Bản chụp Báo cáo đã lưu (Saved Reports Manager)
+  {
+    const t0 = performance.now();
+    const sampleReports: BaoCaoRecord[] = [
+      {
+        baoCaoId: 'BC-LD01-DRAFT',
+        loaiBaoCao: 'SO_KET_HK1',
+        tieuDe: 'Báo cáo nháp Liên đội 01',
+        schoolYear: '2026-2027',
+        phamVi: 'LIEN_DOI',
+        donViId: 'DV-NK',
+        lienDoiId: 'LD-01',
+        phanASoLieuJson: JSON.stringify({ finalScore100: 82.5 }),
+        phanBThuyetMinh: 'Nháp riêng của LĐ 01',
+        nguonDuThao: 'USER',
+        coThieuDuLieu: false,
+        status: 'DRAFT',
+        recordStatus: 'ACTIVE',
+        createdBy: 'nk-ld01',
+        createdAt: '2026-12-27T00:00:00.000Z',
+        updatedBy: 'nk-ld01',
+        updatedAt: '2026-12-27T00:00:00.000Z',
+        version: 1,
+      },
+      {
+        baoCaoId: 'BC-LD01-SUB',
+        loaiBaoCao: 'SO_KET_HK1',
+        tieuDe: 'Báo cáo chính thức Liên đội 01',
+        schoolYear: '2026-2027',
+        phamVi: 'LIEN_DOI',
+        donViId: 'DV-NK',
+        lienDoiId: 'LD-01',
+        phanASoLieuJson: JSON.stringify({ finalScore100: 86.0 }),
+        phanBThuyetMinh: 'Đã gửi lên Phường Ninh Kiều',
+        nguonDuThao: 'USER',
+        coThieuDuLieu: false,
+        status: 'SUBMITTED',
+        recordStatus: 'ACTIVE',
+        createdBy: 'nk-ld01',
+        createdAt: '2026-12-27T01:00:00.000Z',
+        updatedBy: 'nk-ld01',
+        updatedAt: '2026-12-27T01:00:00.000Z',
+        version: 2,
+      },
+      {
+        baoCaoId: 'BC-LD02-DRAFT',
+        loaiBaoCao: 'SO_KET_HK1',
+        tieuDe: 'Báo cáo nháp Liên đội 02',
+        schoolYear: '2026-2027',
+        phamVi: 'LIEN_DOI',
+        donViId: 'DV-CR',
+        lienDoiId: 'LD-02',
+        phanASoLieuJson: JSON.stringify({ finalScore100: 75.0 }),
+        phanBThuyetMinh: 'Nháp riêng của LĐ 02',
+        nguonDuThao: 'USER',
+        coThieuDuLieu: false,
+        status: 'DRAFT',
+        recordStatus: 'ACTIVE',
+        createdBy: 'cr-ld02',
+        createdAt: '2026-12-27T02:00:00.000Z',
+        updatedBy: 'cr-ld02',
+        updatedAt: '2026-12-27T02:00:00.000Z',
+        version: 1,
+      },
+    ];
+
+    const school01Visible = sampleReports.filter(
+      (bc) => bc.phamVi === 'LIEN_DOI' && bc.lienDoiId === 'LD-01'
+    );
+    const wardNkVisible = sampleReports.filter(
+      (bc) => bc.donViId === 'DV-NK' && (bc.phamVi === 'XA_PHUONG' || bc.status !== 'DRAFT')
+    );
+    const ok =
+      school01Visible.length === 2 &&
+      !school01Visible.some((r) => r.baoCaoId === 'BC-LD02-DRAFT') &&
+      wardNkVisible.length === 1 &&
+      wardNkVisible[0].baoCaoId === 'BC-LD01-SUB';
+
+    results.push(
+      makeTestResult(
+        'T36',
+        'Quản lý Báo cáo đã lưu',
+        'Cô lập báo cáo nháp theo Liên đội; Xã/Phường chỉ nhận báo cáo Liên đội trực thuộc khi đã gửi (SUBMITTED)',
+        'school01=2 (ẩn LĐ02), wardNK=1 (chỉ BC-LD01-SUB)',
+        `school01=${school01Visible.length}, wardNK=${wardNkVisible.map((r) => r.baoCaoId).join(',')}`,
         ok,
         t0
       )

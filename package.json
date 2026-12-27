@@ -10,7 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx scripts/runTests.ts",
-    "provision:accounts": "tsx scripts/provisionAccounts.ts"
+    "provision:accounts": "tsx scripts/provisionAccounts.ts",
+    "stress:test": "tsx scripts/stressTest.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

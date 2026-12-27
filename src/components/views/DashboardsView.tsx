@@ -134,15 +134,30 @@ export function DashboardsView({
       ? Math.round((approvedOrLocked / allWorkflowRecords.length) * 100)
       : 0;
 
-  const missingDataLDs = scopedLienDois.filter((ld) => {
-    const tc = db.TO_CHUC_DOI.find(
-      (r) =>
-        r.lienDoiId === ld.lienDoiId &&
-        r.recordStatus === 'ACTIVE' &&
-        matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
-    );
-    return !tc || tc.status === 'DRAFT' || tc.status === 'NEED_REVISION';
-  });
+  const donViById = useMemo(() => {
+    const m = new Map<string, (typeof db.DON_VI)[number]>();
+    db.DON_VI.forEach((d) => m.set(d.donViId, d));
+    return m;
+  }, [db.DON_VI]);
+
+  const activeTcByLienDoiId = useMemo(() => {
+    const m = new Map<string, (typeof db.TO_CHUC_DOI)[number]>();
+    db.TO_CHUC_DOI.forEach((r) => {
+      if (r.recordStatus === 'ACTIVE' && matchesRecordSchoolYear(r.schoolYear, db.schoolYear)) {
+        m.set(r.lienDoiId, r);
+      }
+    });
+    return m;
+  }, [db.TO_CHUC_DOI, db.schoolYear]);
+
+  const missingDataLDs = useMemo(
+    () =>
+      scopedLienDois.filter((ld) => {
+        const tc = activeTcByLienDoiId.get(ld.lienDoiId);
+        return !tc || tc.status === 'DRAFT' || tc.status === 'NEED_REVISION';
+      }),
+    [scopedLienDois, activeTcByLienDoiId]
+  );
 
   const heading =
     level === 'CITY'
@@ -300,13 +315,8 @@ export function DashboardsView({
               </thead>
               <tbody className="divide-y divide-[#EAF0F7]">
                 {scopedLienDois.map((ld) => {
-                  const dv = db.DON_VI.find((d) => d.donViId === ld.donViId);
-                  const tc = db.TO_CHUC_DOI.find(
-                    (r) =>
-                      r.lienDoiId === ld.lienDoiId &&
-                      r.recordStatus === 'ACTIVE' &&
-                      matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
-                  );
+                  const dv = donViById.get(ld.donViId);
+                  const tc = activeTcByLienDoiId.get(ld.lienDoiId);
                   return (
                     <tr key={ld.lienDoiId} className="hover:bg-[#F8FBFF]">
                       <td className="px-4 py-3">
@@ -343,12 +353,7 @@ export function DashboardsView({
           <div className="space-y-3 flex-1">
             {missingDataLDs.length > 0 ? (
               missingDataLDs.map((ld) => {
-                const tc = db.TO_CHUC_DOI.find(
-                  (r) =>
-                    r.lienDoiId === ld.lienDoiId &&
-                    r.recordStatus === 'ACTIVE' &&
-                    matchesRecordSchoolYear(r.schoolYear, db.schoolYear)
-                );
+                const tc = activeTcByLienDoiId.get(ld.lienDoiId);
                 return (
                   <div key={ld.lienDoiId} className="p-3 bg-[#FFFBEB] border border-[#FDE68A] rounded-lg">
                     <div className="flex items-start gap-2">

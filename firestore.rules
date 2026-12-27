@@ -1,5 +1,90 @@
 rules_version = '2';
 
+// ===========================================================================
+// Assumed Data Model & Security Architecture
+// Hệ thống Quản lý Công tác Đội TP Cần Thơ (Cloud Firestore)
+// ===========================================================================
+//
+// Tiered Identity & Dual-Path RBAC Model:
+//   1. Read Fast-Path (0-lookup evaluation for 400+ concurrent logins):
+//      - Uses Firebase Auth JWT Custom Claims minted via Firebase Admin SDK
+//        (`ctActive`, `ctUserId`, `ctRoles`, `ctDonViIds`, `ctLienDoiIds`)
+//        ONLY on `get` and `list` of catalog & business collections
+//        (`/donVi`, `/lienDoi`, `/sanChoi`, `/config`, `/scoringRuns`,
+//        `/records`, `/reports`, `/dispatches`, `/dispatches/*/receipts`).
+//      - Seamlessly falls back to `/userBindings/{uid}` and `/admins/{uid}`
+//        when custom claims are not yet present on a token.
+//   2. Live Write & Sensitive-Collection Enforcement (Instant Revocation):
+//      - ALL `create`, `update`, and `delete` rules across EVERY collection,
+//        and ALL reads/writes on `/admins`, `/userBindings`, `/users`, and
+//        `/auditLogs`, strictly evaluate live Firestore documents
+//        (`isOwnerEmail()`, `isAdmin()`, `isDistrictAdmin()`,
+//        `isActiveBound()`, `isPureSchoolOwnerOf()`, `binding()`), so locking
+//        an account (`active: false`) immediately blocks writes without
+//        waiting for JWT expiration.
+//
+// Collections & Schemas:
+//   - /admins/{uid}:
+//       uid (id, immutable), email? (<=200), role ('SUPER_ADMIN'|'CITY_ADMIN'),
+//       grantedBy (<=128, immutable), createdAt (timestamp, immutable).
+//   - /userBindings/{uid}:
+//       uid (id, immutable), userId (id, immutable), username? (<=80),
+//       authEmail? (<=200), roles (list<=5), donViIds (list<=150),
+//       lienDoiIds (list<=20), active (bool), boundBy (<=128),
+//       updatedAt (timestamp).
+//   - /users/{userId} [PII - strictly isolated to owner/self or City Admin]:
+//       userId (id, immutable), ownerUid? (id), username? (<=80),
+//       authEmail? (<=200), email? (<=200), fullName (1..200),
+//       position? (<=200), roles (list<=5), donViIds? (list<=150),
+//       lienDoiIds? (list<=20), active (bool), mustChangePassword? (bool),
+//       authProvisioned? (bool), lastLoginAt? (<=64),
+//       createdAt (timestamp, immutable), updatedAt (timestamp).
+//   - /donVi/{donViId}:
+//       donViId (id, immutable), maDonVi (1..64), tenDonVi (1..200),
+//       loaiDonVi ('THANH_PHO'|'PHUONG'|'XA'), parentId? (<=128),
+//       soLienDoiKeHoach? (number), recordStatus (enum), ghiChu? (<=1000),
+//       payloadJson? (<=10000), updatedBy? (<=128), updatedAt (timestamp).
+//   - /lienDoi/{lienDoiId}:
+//       lienDoiId (id, immutable), maLienDoi (1..64), donViId (id),
+//       tenLienDoi (1..240), tenTruong? (<=240),
+//       capHoc ('TIEU_HOC'|'THCS'|'LIEN_CAP'), tongSoHocSinh? (number),
+//       tongSoThieuNhi? (number), recordStatus (enum), payloadJson? (<=10000),
+//       updatedBy? (<=128), updatedAt (timestamp).
+//   - /sanChoi/{sanChoiId}:
+//       sanChoiId (id, immutable), maSanChoi? (<=64), tenSanChoi (1..300),
+//       schoolYear (1..20), recordStatus (enum), payloadJson? (<=10000),
+//       updatedAt (timestamp).
+//   - /records/{recordId}:
+//       recordId (id, immutable), tableName (enum, immutable),
+//       lienDoiId (id, immutable), donViId (id, immutable), ownerUid (id),
+//       schoolYear ('YYYY-YYYY'), status (6-state workflow enum),
+//       recordStatus (enum), summary? (<=2000), payloadJson (2..100000),
+//       version? (number), createdAt (timestamp, immutable),
+//       updatedAt (timestamp).
+//   - /scoringRuns/{runId}:
+//       runId (id, immutable), scopeType ('LIEN_DOI'|'XA_PHUONG'|'THANH_PHO'),
+//       scopeId (id), schoolYear (1..20), totalScore (number),
+//       payloadJson (2..200000), createdBy (1..128, immutable),
+//       createdAt (timestamp, immutable).
+//   - /reports/{reportId}:
+//       baoCaoId (id, immutable), title (1..300),
+//       loaiBaoCao (1..64, immutable),
+//       phamVi ('LIEN_DOI'|'XA_PHUONG'|'THANH_PHO', immutable),
+//       donViId? (<=128), lienDoiId? (<=128), status? (workflow enum),
+//       recordStatus? (enum), schoolYear (1..20, immutable),
+//       payloadJson (2..200000), createdBy (1..128, immutable),
+//       createdAt (timestamp, immutable), updatedAt? (timestamp).
+//   - /auditLogs/{logId} [Append-only]:
+//       logId (id), userId (id), action (enum), tableName (1..64),
+//       recordId (1..128), summary (1..1000), createdAt (timestamp).
+//   - /config/{configId}:
+//       configId (id, immutable), key (1..100, immutable),
+//       value (<=600000 for 'catalogSnapshot', <=20000 for all other keys),
+//       isOfficial (bool), updatedBy (1..128), updatedAt (timestamp).
+//   - /dispatches/{dispatchId} & /dispatches/{dispatchId}/receipts/{receiptId}:
+//       Scoped official dispatches between City and Wards with per-unit acks.
+// ===========================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -9,7 +94,7 @@ service cloud.firestore {
     }
 
     // -----------------------------------------------------------------------
-    // Primitives & Tiered Identity Helpers
+    // Primitives & Live Tiered Identity Helpers (Mandatory for ALL writes)
     // -----------------------------------------------------------------------
     function incoming() {
       return request.resource.data;
@@ -82,16 +167,85 @@ service cloud.firestore {
         (lienDoiId in binding().lienDoiIds);
     }
 
+    // -----------------------------------------------------------------------
+    // Read-Only JWT Custom Claims Fast-Path Helpers (0-Lookup Reads)
+    // NEVER use on create/update/delete or on /admins, /userBindings, /users, /auditLogs
+    // -----------------------------------------------------------------------
+    function hasActiveClaim() {
+      return isSignedIn() &&
+        ('ctActive' in request.auth.token) &&
+        request.auth.token.ctActive == true &&
+        ('ctRoles' in request.auth.token) &&
+        request.auth.token.ctRoles is list;
+    }
+
+    function canReadCatalog() {
+      return isOwnerEmail() || hasActiveClaim() || isActiveBound();
+    }
+
+    function isCityReaderFast() {
+      return isOwnerEmail() || (
+        hasActiveClaim()
+          ? (
+              ('SUPER_ADMIN' in request.auth.token.ctRoles) ||
+              ('CITY_ADMIN' in request.auth.token.ctRoles) ||
+              ('AUDITOR' in request.auth.token.ctRoles)
+            )
+          : isCityReader()
+      );
+    }
+
+    function isDistrictReaderFast() {
+      return hasActiveClaim()
+        ? (
+            ('DISTRICT_ADMIN' in request.auth.token.ctRoles) &&
+            !('SUPER_ADMIN' in request.auth.token.ctRoles) &&
+            !('CITY_ADMIN' in request.auth.token.ctRoles)
+          )
+        : isDistrictAdmin();
+    }
+
+    function isActiveReaderFast() {
+      return hasActiveClaim() || isActiveBound();
+    }
+
+    function readerDonViIds() {
+      return (
+        hasActiveClaim() &&
+        ('ctDonViIds' in request.auth.token) &&
+        request.auth.token.ctDonViIds is list
+      )
+        ? request.auth.token.ctDonViIds
+        : (hasBinding() ? binding().donViIds : []);
+    }
+
+    function readerLienDoiIds() {
+      return (
+        hasActiveClaim() &&
+        ('ctLienDoiIds' in request.auth.token) &&
+        request.auth.token.ctLienDoiIds is list
+      )
+        ? request.auth.token.ctLienDoiIds
+        : (hasBinding() ? binding().lienDoiIds : []);
+    }
+
     function isBoundedString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
     function isBoundedStringList(arr, maxSize) {
-      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+      return arr is list &&
+        arr.size() <= maxSize &&
+        (
+          arr.size() == 0 || (
+            isBoundedString(arr[0], 0, 128) &&
+            isBoundedString(arr[arr.size() - 1], 0, 128)
+          )
+        );
     }
 
     // -----------------------------------------------------------------------
-    // Validation Blueprints
+    // Validation Blueprints (Enforced on BOTH create and update)
     // -----------------------------------------------------------------------
     function isValidAdminGrant(data) {
       return data.keys().hasAll(['uid', 'role', 'grantedBy', 'createdAt']) &&
@@ -285,16 +439,28 @@ service cloud.firestore {
     }
 
     function isValidReportDoc(data) {
-      return data.keys().hasAll(['baoCaoId', 'title', 'loaiBaoCao', 'phamVi', 'schoolYear', 'payloadJson', 'createdBy', 'createdAt']) &&
-        data.keys().hasOnly(['baoCaoId', 'title', 'loaiBaoCao', 'phamVi', 'schoolYear', 'payloadJson', 'createdBy', 'createdAt']) &&
+      return data.keys().hasAll([
+          'baoCaoId', 'title', 'loaiBaoCao', 'phamVi', 'schoolYear',
+          'payloadJson', 'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'baoCaoId', 'title', 'loaiBaoCao', 'phamVi', 'donViId', 'lienDoiId',
+          'status', 'recordStatus', 'schoolYear', 'payloadJson',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.baoCaoId) &&
         isBoundedString(data.title, 1, 300) &&
         isBoundedString(data.loaiBaoCao, 1, 64) &&
         (data.phamVi in ['LIEN_DOI', 'XA_PHUONG', 'THANH_PHO']) &&
+        (!('donViId' in data) || isBoundedString(data.donViId, 0, 128)) &&
+        (!('lienDoiId' in data) || isBoundedString(data.lienDoiId, 0, 128)) &&
+        (!('status' in data) || (data.status in ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_REVISION', 'APPROVED', 'LOCKED'])) &&
+        (!('recordStatus' in data) || (data.recordStatus in ['ACTIVE', 'INACTIVE', 'MERGED', 'ARCHIVED'])) &&
         isBoundedString(data.schoolYear, 1, 20) &&
         isBoundedString(data.payloadJson, 2, 200000) &&
         isBoundedString(data.createdBy, 1, 128) &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidAuditLog(data) {
@@ -318,14 +484,18 @@ service cloud.firestore {
         data.keys().hasOnly(['configId', 'key', 'value', 'isOfficial', 'updatedBy', 'updatedAt']) &&
         isValidId(data.configId) &&
         isBoundedString(data.key, 1, 100) &&
-        isBoundedString(data.value, 0, 20000) &&
+        (
+          data.configId == 'catalogSnapshot'
+            ? isBoundedString(data.value, 0, 600000)
+            : isBoundedString(data.value, 0, 20000)
+        ) &&
         data.isOfficial is bool &&
         isBoundedString(data.updatedBy, 1, 128) &&
         data.updatedAt is timestamp;
     }
 
     // -----------------------------------------------------------------------
-    // Collections
+    // Collections — Identity & Sensitive Security Tables (Live Checks Only)
     // -----------------------------------------------------------------------
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isOwnerEmail() || (isSignedIn() && request.auth.uid == uid));
@@ -406,9 +576,22 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isOwnerEmail();
     }
 
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && (isOwnerEmail() || isActiveBound()) && isValidAuditLog(incoming()) &&
+        incoming().logId == logId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Collections — Catalog & System Config (0-Lookup Fast Reads, Live Writes)
+    // -----------------------------------------------------------------------
     match /donVi/{donViId} {
-      allow get: if isValidId(donViId) && (isOwnerEmail() || isActiveBound());
-      allow list: if isOwnerEmail() || isActiveBound();
+      allow get: if isValidId(donViId) && canReadCatalog();
+      allow list: if canReadCatalog();
       allow create: if isValidId(donViId) && isAdmin() && isValidDonVi(incoming()) &&
         incoming().donViId == donViId &&
         incoming().updatedAt == request.time;
@@ -423,8 +606,8 @@ service cloud.firestore {
     }
 
     match /lienDoi/{lienDoiId} {
-      allow get: if isValidId(lienDoiId) && (isOwnerEmail() || isActiveBound());
-      allow list: if isOwnerEmail() || isActiveBound();
+      allow get: if isValidId(lienDoiId) && canReadCatalog();
+      allow list: if canReadCatalog();
       allow create: if isValidId(lienDoiId) && isAdmin() && isValidLienDoi(incoming()) &&
         incoming().lienDoiId == lienDoiId &&
         incoming().updatedAt == request.time;
@@ -440,8 +623,8 @@ service cloud.firestore {
     }
 
     match /sanChoi/{sanChoiId} {
-      allow get: if isValidId(sanChoiId) && (isOwnerEmail() || isActiveBound());
-      allow list: if isOwnerEmail() || isActiveBound();
+      allow get: if isValidId(sanChoiId) && canReadCatalog();
+      allow list: if canReadCatalog();
       allow create: if isValidId(sanChoiId) && isAdmin() && isValidSanChoi(incoming()) &&
         incoming().sanChoiId == sanChoiId &&
         incoming().updatedAt == request.time;
@@ -451,15 +634,51 @@ service cloud.firestore {
       allow delete: if isValidId(sanChoiId) && isOwnerEmail();
     }
 
+    match /config/{configId} {
+      allow get: if isValidId(configId) && canReadCatalog();
+      allow list: if canReadCatalog();
+      allow create: if isValidId(configId) && isAdmin() && isValidSystemConfig(incoming()) &&
+        incoming().configId == configId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) && isAdmin() && isValidSystemConfig(incoming()) &&
+        incoming().configId == configId &&
+        incoming().configId == existing().configId &&
+        incoming().key == existing().key &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['value', 'isOfficial', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(configId) && isOwnerEmail();
+    }
+
+    match /scoringRuns/{runId} {
+      allow get: if isValidId(runId) && canReadCatalog();
+      allow list: if canReadCatalog();
+      allow create: if isValidId(runId) && isAdmin() && isValidScoringRun(incoming()) &&
+        incoming().runId == runId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(runId) && isAdmin() && isValidScoringRun(incoming()) &&
+        incoming().runId == existing().runId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['totalScore', 'payloadJson']);
+      allow delete: if isValidId(runId) && isOwnerEmail();
+    }
+
+    // -----------------------------------------------------------------------
+    // Collections — Business Modules, Reports & Dispatches
+    // (0-Lookup Scoped Fast Reads, Live Revocable Writes)
+    // -----------------------------------------------------------------------
     match /records/{recordId} {
       allow get: if isValidId(recordId) && (
-        isCityReader() ||
-        (isDistrictAdmin() && existing().donViId in binding().donViIds) ||
-        (isActiveBound() && existing().lienDoiId in binding().lienDoiIds)
+        isCityReaderFast() ||
+        (isDistrictReaderFast() && existing().donViId in readerDonViIds()) ||
+        (isActiveReaderFast() && existing().lienDoiId in readerLienDoiIds())
       );
-      allow list: if isCityReader() ||
-        (isDistrictAdmin() && resource.data.donViId in binding().donViIds) ||
-        (isActiveBound() && resource.data.lienDoiId in binding().lienDoiIds);
+      allow list: if isCityReaderFast() ||
+        (isDistrictReaderFast() && resource.data.donViId in readerDonViIds()) ||
+        (isActiveReaderFast() && resource.data.lienDoiId in readerLienDoiIds());
       // School-only data entry enforced server-side (Owner allowed only during initial migration)
       allow create: if isValidId(recordId) && isValidModuleRecord(incoming()) &&
         incoming().recordId == recordId &&
@@ -502,77 +721,149 @@ service cloud.firestore {
       allow delete: if isValidId(recordId) && isOwnerEmail();
     }
 
-    match /scoringRuns/{runId} {
-      allow get: if isValidId(runId) && (isOwnerEmail() || isActiveBound());
-      allow list: if isOwnerEmail() || isActiveBound();
-      allow create: if isValidId(runId) && isAdmin() && isValidScoringRun(incoming()) &&
-        incoming().runId == runId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time;
-      allow update: if isValidId(runId) && isAdmin() && isValidScoringRun(incoming()) &&
-        incoming().runId == existing().runId &&
-        incoming().createdBy == existing().createdBy &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['totalScore', 'payloadJson']);
-      allow delete: if isValidId(runId) && isOwnerEmail();
-    }
-
     match /reports/{reportId} {
-      allow get: if isValidId(reportId) && (isOwnerEmail() || isActiveBound());
-      allow list: if isOwnerEmail() || isActiveBound();
-      allow create: if isValidId(reportId) && (isOwnerEmail() || isActiveBound()) && isValidReportDoc(incoming()) &&
+      allow get: if isValidId(reportId) && (
+        isCityReaderFast() ||
+        (isActiveReaderFast() && existing().createdBy == request.auth.uid) ||
+        (
+          isDistrictReaderFast() && (
+            ('donViId' in existing() && existing().donViId in readerDonViIds()) ||
+            (
+              existing().phamVi == 'THANH_PHO' &&
+              (!('status' in existing()) || existing().status in ['APPROVED', 'LOCKED'])
+            )
+          )
+        ) ||
+        (isActiveReaderFast() && ('lienDoiId' in existing() && existing().lienDoiId in readerLienDoiIds()))
+      );
+      allow list: if isCityReaderFast() ||
+        (isActiveReaderFast() && resource.data.createdBy == request.auth.uid) ||
+        (isDistrictReaderFast() && ('donViId' in resource.data && resource.data.donViId in readerDonViIds())) ||
+        (isActiveReaderFast() && ('lienDoiId' in resource.data && resource.data.lienDoiId in readerLienDoiIds()));
+      allow create: if isValidId(reportId) &&
+        isValidReportDoc(incoming()) &&
         incoming().baoCaoId == reportId &&
         incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time;
-      allow update: if isValidId(reportId) && isAdmin() && isValidReportDoc(incoming()) &&
+        incoming().createdAt == request.time &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) && (
+          isAdmin() ||
+          (
+            isDistrictAdmin() &&
+            (incoming().phamVi in ['XA_PHUONG', 'LIEN_DOI']) &&
+            ('donViId' in incoming()) &&
+            (incoming().donViId in binding().donViIds) &&
+            (
+              !('lienDoiId' in incoming()) ||
+              incoming().lienDoiId == '' ||
+              (
+                isValidId(incoming().lienDoiId) && (
+                  !exists(/databases/$(database)/documents/lienDoi/$(incoming().lienDoiId)) ||
+                  (get(/databases/$(database)/documents/lienDoi/$(incoming().lienDoiId)).data.donViId in binding().donViIds)
+                )
+              )
+            ) &&
+            (!('status' in incoming()) || (incoming().status in ['DRAFT', 'SUBMITTED', 'APPROVED']))
+          ) ||
+          (
+            isActiveBound() &&
+            incoming().phamVi == 'LIEN_DOI' &&
+            ('lienDoiId' in incoming()) &&
+            (incoming().lienDoiId in binding().lienDoiIds) &&
+            (
+              !('donViId' in incoming()) ||
+              incoming().donViId == '' ||
+              (incoming().donViId in binding().donViIds) ||
+              (
+                isValidId(incoming().donViId) &&
+                isValidId(incoming().lienDoiId) &&
+                exists(/databases/$(database)/documents/lienDoi/$(incoming().lienDoiId)) &&
+                get(/databases/$(database)/documents/lienDoi/$(incoming().lienDoiId)).data.donViId == incoming().donViId
+              )
+            ) &&
+            (!('status' in incoming()) || (incoming().status in ['DRAFT', 'SUBMITTED']))
+          )
+        );
+      allow update: if isValidId(reportId) &&
+        isValidReportDoc(incoming()) &&
         incoming().baoCaoId == existing().baoCaoId &&
+        incoming().loaiBaoCao == existing().loaiBaoCao &&
+        incoming().phamVi == existing().phamVi &&
+        incoming().schoolYear == existing().schoolYear &&
         incoming().createdBy == existing().createdBy &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'payloadJson']);
-      allow delete: if isValidId(reportId) && isOwnerEmail();
-    }
-
-    match /auditLogs/{logId} {
-      allow get: if isValidId(logId) && isAdmin();
-      allow list: if isAdmin();
-      allow create: if isValidId(logId) && (isOwnerEmail() || isActiveBound()) && isValidAuditLog(incoming()) &&
-        incoming().logId == logId &&
-        incoming().userId == request.auth.uid &&
-        incoming().createdAt == request.time;
-      allow update, delete: if false;
-    }
-
-    match /config/{configId} {
-      allow get: if isValidId(configId) && (isOwnerEmail() || isActiveBound());
-      allow list: if isOwnerEmail() || isActiveBound();
-      allow create: if isValidId(configId) && isAdmin() && isValidSystemConfig(incoming()) &&
-        incoming().configId == configId &&
-        incoming().updatedBy == request.auth.uid &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(configId) && isAdmin() && isValidSystemConfig(incoming()) &&
-        incoming().configId == existing().configId &&
-        incoming().key == existing().key &&
-        incoming().updatedBy == request.auth.uid &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['value', 'isOfficial', 'updatedBy', 'updatedAt']);
-      allow delete: if isValidId(configId) && isOwnerEmail();
+        (!('status' in existing()) || ('status' in incoming())) &&
+        (!('recordStatus' in existing()) || ('recordStatus' in incoming())) &&
+        (!('updatedAt' in existing()) || ('updatedAt' in incoming())) &&
+        (
+          !('updatedAt' in incoming()) ||
+          incoming().updatedAt == request.time ||
+          (isAdmin() && ('updatedAt' in existing()) && incoming().updatedAt == existing().updatedAt)
+        ) && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'payloadJson', 'status', 'recordStatus', 'donViId', 'lienDoiId', 'updatedAt'
+            ])
+          ) || (
+            isDistrictAdmin() &&
+            ('donViId' in existing()) &&
+            (existing().donViId in binding().donViIds) &&
+            (!('status' in existing()) || existing().status != 'LOCKED') &&
+            (
+              !('status' in incoming()) ||
+              (incoming().status in ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_REVISION', 'APPROVED'])
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'payloadJson', 'status', 'recordStatus', 'updatedAt'
+            ])
+          ) || (
+            isActiveBound() &&
+            existing().createdBy == request.auth.uid &&
+            (
+              !('lienDoiId' in existing()) ||
+              existing().lienDoiId == '' ||
+              (existing().lienDoiId in binding().lienDoiIds) ||
+              (('donViId' in existing()) && (existing().donViId in binding().donViIds))
+            ) &&
+            (!('status' in existing()) || !(existing().status in ['APPROVED', 'LOCKED'])) &&
+            (!('status' in incoming()) || (incoming().status in ['DRAFT', 'SUBMITTED'])) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'payloadJson', 'status', 'recordStatus', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(reportId) && (
+        isOwnerEmail() ||
+        isAdmin() ||
+        (
+          isActiveBound() &&
+          existing().createdBy == request.auth.uid &&
+          (
+            !('lienDoiId' in existing()) ||
+            existing().lienDoiId == '' ||
+            (existing().lienDoiId in binding().lienDoiIds) ||
+            (('donViId' in existing()) && (existing().donViId in binding().donViIds))
+          ) &&
+          (!('status' in existing()) || (existing().status in ['DRAFT', 'NEED_REVISION']))
+        )
+      );
     }
 
     match /dispatches/{dispatchId} {
       allow get: if isValidId(dispatchId) && (
-        isCityReader() || (
-          isDistrictAdmin() && (
-            existing().senderDonViId in binding().donViIds ||
+        isCityReaderFast() || (
+          isDistrictReaderFast() && (
+            existing().senderDonViId in readerDonViIds() ||
             existing().recipientScope == 'ALL_WARDS' ||
-            existing().recipientDonViIds.hasAny(binding().donViIds)
+            existing().recipientDonViIds.hasAny(readerDonViIds())
           )
         )
       );
-      allow list: if isCityReader() || (
-        isDistrictAdmin() && (
-          resource.data.senderDonViId in binding().donViIds ||
+      allow list: if isCityReaderFast() || (
+        isDistrictReaderFast() && (
+          resource.data.senderDonViId in readerDonViIds() ||
           resource.data.recipientScope == 'ALL_WARDS' ||
-          resource.data.recipientDonViIds.hasAny(binding().donViIds)
+          resource.data.recipientDonViIds.hasAny(readerDonViIds())
         )
       );
       allow create: if isValidId(dispatchId) && isValidDispatch(incoming()) &&
@@ -597,17 +888,23 @@ service cloud.firestore {
 
       match /receipts/{receiptId} {
         allow get: if isValidId(dispatchId) && isValidId(receiptId) && (
-          isCityReader() ||
-          (isDistrictAdmin() && (
-            receiptId in binding().donViIds ||
-            get(/databases/$(database)/documents/dispatches/$(dispatchId)).data.senderDonViId in binding().donViIds
+          isCityReaderFast() ||
+          (isDistrictReaderFast() && (
+            receiptId in readerDonViIds() ||
+            (
+              exists(/databases/$(database)/documents/dispatches/$(dispatchId)) &&
+              get(/databases/$(database)/documents/dispatches/$(dispatchId)).data.senderDonViId in readerDonViIds()
+            )
           ))
         );
         allow list: if isValidId(dispatchId) && (
-          isCityReader() ||
-          (isDistrictAdmin() && (
-            resource.data.donViId in binding().donViIds ||
-            get(/databases/$(database)/documents/dispatches/$(dispatchId)).data.senderDonViId in binding().donViIds
+          isCityReaderFast() ||
+          (isDistrictReaderFast() && (
+            resource.data.donViId in readerDonViIds() ||
+            (
+              exists(/databases/$(database)/documents/dispatches/$(dispatchId)) &&
+              get(/databases/$(database)/documents/dispatches/$(dispatchId)).data.senderDonViId in readerDonViIds()
+            )
           ))
         );
         allow create: if isValidId(dispatchId) && isValidId(receiptId) &&

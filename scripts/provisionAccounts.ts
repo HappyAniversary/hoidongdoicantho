@@ -44,7 +44,7 @@ import {
   isWardAccount,
   normalizeUsername,
 } from '../src/services/schoolAccounts';
-import { DonVi, LienDoi, UserAccount } from '../src/types/schema';
+import { ConfigEntry, DonVi, LienDoi, SanChoiTW, UserAccount } from '../src/types/schema';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -246,9 +246,11 @@ async function syncStaticCatalogViaAdmin(
   adminDb: Firestore,
   donVis: DonVi[],
   lienDois: LienDoi[],
+  sanChois: SanChoiTW[],
+  configs: ConfigEntry[],
   schoolYear: string
 ) {
-  console.log(`[Catalog] Đang đồng bộ ${donVis.length} đơn vị và ${lienDois.length} Liên đội lên Firestore...`);
+  console.log(`[Catalog] Đang đồng bộ ${donVis.length} đơn vị, ${lienDois.length} Liên đội và gói gộp catalogSnapshot lên Firestore...`);
   const actorTag = 'ADMIN_SDK_SCRIPT';
   type DocWrite = { col: string; id: string; data: Record<string, unknown> };
   const writes: DocWrite[] = [];
@@ -323,6 +325,54 @@ async function syncStaticCatalogViaAdmin(
     },
   });
 
+  const nextCatalogVer = String(Date.now());
+  const cleanConfigs = (configs || []).filter((c) => {
+    const cid = safeId(c.configId);
+    return (
+      cid !== 'cloudBootstrap' &&
+      cid !== 'catalogSnapshot' &&
+      cid !== 'confirmedNA' &&
+      !cid.startsWith('confirmedNA_')
+    );
+  });
+
+  // Đọc giữ nguyên cấu hình miễn trừ N/A hiện có trên Cloud (nếu đã từng duyệt N/A) để nhúng vào catalogSnapshot
+  let existingNaForYear: Record<string, unknown> = {};
+  try {
+    const prevNaSnap = await adminDb.collection('config').doc(naCfgId).get();
+    if (prevNaSnap.exists) {
+      existingNaForYear = JSON.parse(String(prevNaSnap.data()?.value || '{}')) as Record<string, unknown>;
+    }
+  } catch {
+    existingNaForYear = {};
+  }
+
+  const catalogSnapshotJson = JSON.stringify({
+    catalogVersion: nextCatalogVer,
+    donVi: donVis,
+    lienDoi: lienDois,
+    configs: cleanConfigs,
+    sanChoi: sanChois || [],
+    confirmedNAByYear: {
+      [schoolYear]: existingNaForYear,
+    },
+  });
+
+  if (catalogSnapshotJson.length <= 580000) {
+    writes.push({
+      col: 'config',
+      id: 'catalogSnapshot',
+      data: {
+        configId: 'catalogSnapshot',
+        key: 'catalogSnapshot',
+        value: catalogSnapshotJson,
+        isOfficial: true,
+        updatedBy: actorTag,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+    });
+  }
+
   writes.push({
     col: 'config',
     id: 'cloudBootstrap',
@@ -331,7 +381,8 @@ async function syncStaticCatalogViaAdmin(
       key: 'cloudBootstrap',
       value: JSON.stringify({
         syncedAt: new Date().toISOString(),
-        catalogVersion: Date.now(),
+        catalogVersion: nextCatalogVer,
+        snapshotVersion: catalogSnapshotJson.length <= 580000 ? nextCatalogVer : '',
         donVi: donVis.length,
         lienDoi: lienDois.length,
       }),
@@ -463,7 +514,14 @@ async function main() {
   const { adminAuth, adminDb } = initAdminServices(opts);
 
   if (opts.syncCatalog) {
-    await syncStaticCatalogViaAdmin(adminDb, state.DON_VI, state.LIEN_DOI, state.schoolYear);
+    await syncStaticCatalogViaAdmin(
+      adminDb,
+      state.DON_VI,
+      state.LIEN_DOI,
+      state.SAN_CHOI_TW,
+      state.CONFIG,
+      state.schoolYear
+    );
   }
 
   let createdCount = 0;
@@ -493,10 +551,18 @@ async function main() {
     const authEmail = toAuthEmail(loginKey, opts.authEmailDomain);
 
     try {
-      // Tài khoản Chủ sở hữu dùng Google OAuth: chỉ gắn binding nếu đã đăng nhập Google trước đó
+      // Tài khoản Chủ sở hữu dùng Google OAuth: chỉ gắn binding & Custom Claims nếu đã đăng nhập Google trước đó
       if (cls === 'OWNER') {
         try {
           const ownerRec = await adminAuth.getUserByEmail(OWNER_SUPER_ADMIN_EMAIL);
+          await adminAuth.setCustomUserClaims(ownerRec.uid, {
+            ctActive: true,
+            ctUserId: safeId(u.userId),
+            ctUsername: OWNER_SUPER_ADMIN_EMAIL,
+            ctRoles: ['SUPER_ADMIN', 'CITY_ADMIN'],
+            ctDonViIds: ['DV-TPCT'],
+            ctLienDoiIds: [],
+          });
           ownerLinkedCount += 1;
           return { user: u, uid: ownerRec.uid, authEmail: OWNER_SUPER_ADMIN_EMAIL, isNewAuth: false, cls } as SyncedAccount;
         } catch {
@@ -536,6 +602,16 @@ async function main() {
           throw err;
         }
       }
+
+      // Gắn JWT Custom Claims (0-read RBAC fast-path cho 400 concurrent users)
+      await adminAuth.setCustomUserClaims(authRecord.uid, {
+        ctActive: Boolean(u.active),
+        ctUserId: safeId(u.userId),
+        ctUsername: clip(u.username ? normalizeUsername(u.username) : '', 64),
+        ctRoles: (u.roles || []).slice(0, 5),
+        ctDonViIds: (u.donViIds || []).slice(0, 25),
+        ctLienDoiIds: (u.lienDoiIds || []).slice(0, 10),
+      });
 
       if ((idx + 1) % 50 === 0 || idx + 1 === selectedTargets.length) {
         console.log(`  Tiến độ Auth: ${idx + 1}/${selectedTargets.length} tài khoản...`);

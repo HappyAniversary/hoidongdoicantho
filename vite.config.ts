@@ -39,6 +39,40 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      target: 'es2022',
+      cssCodeSplit: true,
+      chunkSizeWarningLimit: 700,
+      rollupOptions: {
+        output: {
+          manualChunks(id: string): string | undefined {
+            if (id.includes('/apps-script/') || id.includes('appsScriptBundle')) {
+              return 'archive-apps-script';
+            }
+            if (id.includes('node_modules')) {
+              if (id.includes('/xlsx/')) return 'export-xlsx';
+              if (id.includes('/docx/') || id.includes('/jszip/')) return 'export-docx';
+              if (id.includes('/@firebase/firestore') || id.includes('/firebase/firestore')) {
+                return 'vendor-firestore';
+              }
+              if (
+                id.includes('/@firebase/auth') ||
+                id.includes('/firebase/auth') ||
+                id.includes('/@firebase/app') ||
+                id.includes('/firebase/app')
+              ) {
+                return 'vendor-firebase-auth';
+              }
+              if (id.includes('/lucide-react/')) return 'vendor-icons';
+              if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+                return 'vendor-react';
+              }
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

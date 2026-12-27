@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Eye, EyeOff, Lock, LogIn, User } from 'lucide-react';
-import civicBanner from '../assets/images/cantho_civic_banner_1797844139364.jpg';
+import civicBannerWebp from '../assets/images/cantho_civic_banner.webp';
+import civicBannerJpg from '../assets/images/cantho_civic_banner_1797844139364.jpg';
 
 interface LoginScreenProps {
   schoolYear: string;
@@ -56,16 +57,22 @@ export function LoginScreen({
 
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] bg-[#F5F8FC] text-[#12263A]">
-      {/* Cột trái: Hình ảnh Cần Thơ & thông tin hệ thống */}
+      {/* Cột trái: Hình ảnh Cần Thơ & thông tin hệ thống (Mobile tải 0 byte ảnh nhờ media="(min-width: 1024px)") */}
       <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[#123B64] p-12 text-white">
         {!imgFailed ? (
-          <img
-            src={civicBanner}
-            alt="Bến Ninh Kiều và cầu Cần Thơ buổi sáng"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="absolute inset-0 h-full w-full object-cover object-center"
-          />
+          <picture>
+            <source media="(min-width: 1024px)" srcSet={civicBannerWebp} type="image/webp" />
+            <source media="(min-width: 1024px)" srcSet={civicBannerJpg} type="image/jpeg" />
+            <img
+              src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+              alt="Bến Ninh Kiều và cầu Cần Thơ buổi sáng"
+              decoding="async"
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
+          </picture>
         ) : (
           <div
             className="absolute inset-0 bg-gradient-to-br from-[#0D2B4A] via-[#123B64] to-[#1976D2]"

@@ -1,6 +1,14 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  Firestore,
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
 import appletConfig from '../firebase-applet-config.json';
 
 function readViteEnv(key: string): string {
@@ -43,10 +51,29 @@ const appInitConfig = isFirebaseConfigured
 const app = getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(appInitConfig);
 
 const resolvedDbId = firebaseConfig.firestoreDatabaseId?.trim();
-export const db =
-  !resolvedDbId || resolvedDbId === '(default)'
-    ? getFirestore(app)
-    : getFirestore(app, resolvedDbId);
+const useNamedDb = Boolean(resolvedDbId && resolvedDbId !== '(default)');
+
+function initOptimizedFirestore(): Firestore {
+  const canUseIndexedDb =
+    typeof window !== 'undefined' && typeof window.indexedDB !== 'undefined' && isFirebaseConfigured;
+  if (canUseIndexedDb) {
+    try {
+      const settings = {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      };
+      return useNamedDb
+        ? initializeFirestore(app, settings, resolvedDbId!)
+        : initializeFirestore(app, settings);
+    } catch {
+      // Already initialized (e.g. HMR) or private-browsing IndexedDB restriction
+    }
+  }
+  return useNamedDb ? getFirestore(app, resolvedDbId!) : getFirestore(app);
+}
+
+export const db: Firestore = initOptimizedFirestore();
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();

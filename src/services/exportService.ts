@@ -1,18 +1,4 @@
-import {
-  AlignmentType,
-  BorderStyle,
-  Document,
-  HeadingLevel,
-  Packer,
-  Paragraph,
-  ShadingType,
-  Table,
-  TableCell,
-  TableRow,
-  TextRun,
-  WidthType,
-} from 'docx';
-import * as XLSX from 'xlsx';
+import type { Table, Paragraph } from 'docx';
 import { ScoringRunRecord } from '../types/schema';
 import { StructuredReportData } from './reportService';
 
@@ -207,7 +193,11 @@ const DATA_STATUS_VI: Record<string, string> = {
 /**
  * Xuất báo cáo chuẩn định dạng Excel OOXML (.xlsx) gồm nhiều trang tính bằng SheetJS.
  */
-export function exportStructuredReportToXlsx(report: StructuredReportData, customNarrative?: string): void {
+export async function exportStructuredReportToXlsx(
+  report: StructuredReportData,
+  customNarrative?: string
+): Promise<string> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
   // Sheet 1: Tổng quan & Số liệu thực tế
@@ -329,33 +319,7 @@ export function exportStructuredReportToXlsx(report: StructuredReportData, custo
     }),
     filename
   );
-}
-
-function makeDocxHeaderCell(text: string, widthPct: number, align: typeof AlignmentType[keyof typeof AlignmentType] = AlignmentType.LEFT): TableCell {
-  return new TableCell({
-    width: { size: widthPct, type: WidthType.PERCENTAGE },
-    shading: { type: ShadingType.CLEAR, fill: '123B64', color: 'auto' },
-    children: [
-      new Paragraph({
-        alignment: align,
-        spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text, bold: true, color: 'FFFFFF', font: 'Times New Roman', size: 22 })],
-      }),
-    ],
-  });
-}
-
-function makeDocxCell(text: string, widthPct: number, align: typeof AlignmentType[keyof typeof AlignmentType] = AlignmentType.LEFT, bold = false): TableCell {
-  return new TableCell({
-    width: { size: widthPct, type: WidthType.PERCENTAGE },
-    children: [
-      new Paragraph({
-        alignment: align,
-        spacing: { before: 30, after: 30 },
-        children: [new TextRun({ text, bold, font: 'Times New Roman', size: 22 })],
-      }),
-    ],
-  });
+  return filename;
 }
 
 /**
@@ -365,6 +329,55 @@ export async function exportStructuredReportToDocx(
   report: StructuredReportData,
   customNarrative?: string
 ): Promise<string> {
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import('docx');
+
+  const makeDocxHeaderCell = (
+    text: string,
+    widthPct: number,
+    align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.LEFT
+  ) =>
+    new TableCell({
+      width: { size: widthPct, type: WidthType.PERCENTAGE },
+      shading: { type: ShadingType.CLEAR, fill: '123B64', color: 'auto' },
+      children: [
+        new Paragraph({
+          alignment: align,
+          spacing: { before: 40, after: 40 },
+          children: [new TextRun({ text, bold: true, color: 'FFFFFF', font: 'Times New Roman', size: 22 })],
+        }),
+      ],
+    });
+
+  const makeDocxCell = (
+    text: string,
+    widthPct: number,
+    align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.LEFT,
+    bold = false
+  ) =>
+    new TableCell({
+      width: { size: widthPct, type: WidthType.PERCENTAGE },
+      children: [
+        new Paragraph({
+          alignment: align,
+          spacing: { before: 30, after: 30 },
+          children: [new TextRun({ text, bold, font: 'Times New Roman', size: 22 })],
+        }),
+      ],
+    });
+
   const borderNone = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const dateObj = new Date(report.generatedAt);
   const dateLine = `Cần Thơ, ngày ${dateObj.getDate()} tháng ${dateObj.getMonth() + 1} năm ${dateObj.getFullYear()}`;

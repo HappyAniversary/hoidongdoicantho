@@ -13,6 +13,7 @@ import {
   QueryConstraint,
   QueryDocumentSnapshot,
   QuerySnapshot,
+  Timestamp,
   collection,
   deleteDoc,
   doc,
@@ -123,9 +124,19 @@ export interface CloudSyncSummary {
 export interface FetchCloudOptions {
   schoolYear?: string;
   forceRefreshCatalog?: boolean;
+  includeReportsAndScoring?: boolean;
 }
 
 type ConfirmedNAMap = DatabaseState['confirmedNA'];
+
+export interface CatalogSnapshotPayload {
+  catalogVersion: string;
+  donVi: DonVi[];
+  lienDoi: LienDoi[];
+  configs: ConfigEntry[];
+  sanChoi: SanChoiTW[];
+  confirmedNAByYear: Record<string, ConfirmedNAMap>;
+}
 
 interface CloudCatalogCache {
   version: string;
@@ -140,20 +151,56 @@ interface CloudCatalogCache {
 
 interface SessionBootstrapProbe {
   version: string;
+  catalogVersion: string;
+  snapshotVersion: string;
   checkedAt: number;
 }
 
+interface RecordsDeltaCachePayload {
+  syncedAtMs: number;
+  recordsById: Record<string, Record<string, unknown>>;
+}
+
 const CACHE_NS = `${firebaseConfig.projectId || 'ct'}_${firebaseConfig.firestoreDatabaseId || 'default'}`;
-const CATALOG_CACHE_STORAGE_KEY = `cantho_cloud_catalog_cache_v2:${CACHE_NS}`;
-const SESSION_PROBE_STORAGE_KEY = `cantho_cloud_bootstrap_probe_v2:${CACHE_NS}`;
-const SESSION_PROBE_TTL_MS = 5 * 60 * 1000; // 5 phút trong cùng tab để giảm đọc cả doc sentinel khi F5 liên tục
-const CATALOG_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 giờ (kết hợp kiểm tra version từ cloudBootstrap)
+const CATALOG_CACHE_STORAGE_KEY = `cantho_cloud_catalog_cache_v3:${CACHE_NS}`;
+const SESSION_PROBE_STORAGE_KEY = `cantho_cloud_bootstrap_probe_v3:${CACHE_NS}`;
+const RECORDS_DELTA_PREFIX = `cantho_cloud_records_delta_v1:${CACHE_NS}`;
+const LAST_LOGIN_TOUCH_PREFIX = `cantho_last_login_touch_v1:${CACHE_NS}`;
+const SESSION_PROBE_TTL_MS = 10 * 60 * 1000; // 10 phút trong cùng tab để tránh đọc lại sentinel
+const CATALOG_CACHE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000; // 1 năm — chỉ làm mới khi catalogVersion trên Cloud thay đổi (chống bão Cold-Cache hàng tháng)
+const LAST_LOGIN_WRITE_THROTTLE_MS = 12 * 60 * 60 * 1000; // Tối đa 1 lần ghi lastLoginAt / 12 giờ / user
 const DEFAULT_PAGE_SIZE = 500;
 const MAX_PAGINATION_PAGES = 100; // Tối đa 50.000 bản ghi/truy vấn
 
 let memoryCatalogCache: CloudCatalogCache | null = null;
+const memoryRecordsDeltaCache = new Map<string, RecordsDeltaCachePayload>();
+const inflightBindingPromises = new Map<string, Promise<CloudUserBinding | null>>();
+const inflightStatePromises = new Map<string, Promise<{ state: DatabaseState; bootstrapped: boolean }>>();
 let catalogCacheHits = 0;
 let catalogCacheMisses = 0;
+
+/**
+ * Đăng nhập Email/Password kèm cơ chế tự thử lại có Jitter ngẫu nhiên (350–1200ms)
+ * giúp 400 cán bộ/giáo viên dùng chung 1 mạng Wi-Fi hội trường (NAT IP) không bị nghẽn đột thời.
+ */
+export async function signInWithEmailJitterRetry(email: string, password: string) {
+  const maxRetries = 2;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await signInWithEmailAndPassword(auth, email, password);
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      const isTransientBurst =
+        code === 'auth/network-request-failed' || code === 'auth/too-many-requests';
+      if (!isTransientBurst || attempt >= maxRetries) {
+        throw err;
+      }
+      const jitterMs = Math.round(350 * Math.pow(1.8, attempt) + Math.random() * 850);
+      await new Promise((resolve) => setTimeout(resolve, jitterMs));
+    }
+  }
+  return signInWithEmailAndPassword(auth, email, password);
+}
 
 function safeId(raw: string): string {
   const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
@@ -271,10 +318,19 @@ function readSessionBootstrapProbe(): SessionBootstrapProbe | null {
   return null;
 }
 
-function writeSessionBootstrapProbe(version: string): void {
+function writeSessionBootstrapProbe(
+  version: string,
+  catalogVersion: string,
+  snapshotVersion: string
+): void {
   if (typeof window === 'undefined' || !version) return;
   try {
-    const payload: SessionBootstrapProbe = { version, checkedAt: Date.now() };
+    const payload: SessionBootstrapProbe = {
+      version,
+      catalogVersion,
+      snapshotVersion,
+      checkedAt: Date.now(),
+    };
     window.sessionStorage.setItem(SESSION_PROBE_STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // Ignore storage error
@@ -351,51 +407,114 @@ async function fetchExistingIdsPaginated(colName: string): Promise<Set<string>> 
   }
 }
 
-function extractBootstrapVersion(data: DocumentData): string {
+function extractBootstrapMeta(data: DocumentData): {
+  version: string;
+  catalogVersion: string;
+  snapshotVersion: string;
+} {
   const tsMillis =
     data.updatedAt && typeof data.updatedAt.toMillis === 'function'
       ? String(data.updatedAt.toMillis())
       : '';
-  let parsedVer = '';
+  let catalogVersion = '';
+  let snapshotVersion = '';
   try {
     const parsed = JSON.parse(String(data.value || '{}')) as {
       catalogVersion?: string | number;
+      snapshotVersion?: string | number;
       syncedAt?: string;
     };
-    parsedVer = String(parsed.catalogVersion || parsed.syncedAt || '');
+    catalogVersion = String(parsed.catalogVersion || parsed.syncedAt || '');
+    snapshotVersion = String(parsed.snapshotVersion || '');
   } catch {
-    parsedVer = String(data.value || '').slice(0, 64);
+    catalogVersion = String(data.value || '').slice(0, 64);
   }
-  return [tsMillis, parsedVer].filter(Boolean).join(':') || 'v1';
+  const version = catalogVersion || [tsMillis, catalogVersion].filter(Boolean).join(':') || 'v1';
+  return { version, catalogVersion, snapshotVersion };
 }
 
 async function probeCloudBootstrap(
   forceNetwork = false
-): Promise<{ bootstrapped: boolean; version: string }> {
-  if (!auth.currentUser) return { bootstrapped: false, version: '' };
+): Promise<{
+  bootstrapped: boolean;
+  version: string;
+  catalogVersion: string;
+  snapshotVersion: string;
+}> {
+  if (!auth.currentUser) {
+    return { bootstrapped: false, version: '', catalogVersion: '', snapshotVersion: '' };
+  }
   if (!forceNetwork) {
     const sessionProbe = readSessionBootstrapProbe();
     const existingCache = readStoredCatalogCache();
     if (sessionProbe && existingCache && existingCache.version === sessionProbe.version) {
-      return { bootstrapped: true, version: sessionProbe.version };
+      return {
+        bootstrapped: true,
+        version: sessionProbe.version,
+        catalogVersion: sessionProbe.catalogVersion || sessionProbe.version,
+        snapshotVersion: sessionProbe.snapshotVersion || '',
+      };
     }
   }
   try {
     const snap = await getDoc(doc(db, 'config', 'cloudBootstrap'));
-    if (!snap.exists()) return { bootstrapped: false, version: '' };
-    const version = extractBootstrapVersion(snap.data());
-    writeSessionBootstrapProbe(version);
-    return { bootstrapped: true, version };
+    if (!snap.exists()) {
+      return { bootstrapped: false, version: '', catalogVersion: '', snapshotVersion: '' };
+    }
+    const meta = extractBootstrapMeta(snap.data());
+    writeSessionBootstrapProbe(meta.version, meta.catalogVersion, meta.snapshotVersion);
+    return { bootstrapped: true, ...meta };
   } catch {
-    return { bootstrapped: false, version: '' };
+    return { bootstrapped: false, version: '', catalogVersion: '', snapshotVersion: '' };
   }
 }
 
-async function bumpCloudCatalogVersion(extraMeta?: Record<string, unknown>): Promise<void> {
+async function bumpCloudCatalogVersion(
+  extraMeta?: Record<string, unknown>,
+  patchSnapshot?: (prev: CatalogSnapshotPayload) => CatalogSnapshotPayload
+): Promise<void> {
   invalidateCloudCatalogCache();
   const actorUid = auth.currentUser?.uid;
   if (!actorUid) return;
   try {
+    const nextVer = String(Date.now());
+    let nextSnapshotVer = '';
+
+    if (patchSnapshot) {
+      try {
+        const snapRef = doc(db, 'config', 'catalogSnapshot');
+        const existingSnap = await getDoc(snapRef);
+        if (existingSnap.exists()) {
+          const parsedSnap = JSON.parse(
+            String(existingSnap.data().value || '{}')
+          ) as CatalogSnapshotPayload;
+          if (Array.isArray(parsedSnap.donVi) && Array.isArray(parsedSnap.lienDoi)) {
+            const updatedSnap = patchSnapshot({
+              ...parsedSnap,
+              configs: Array.isArray(parsedSnap.configs) ? parsedSnap.configs : [],
+              sanChoi: Array.isArray(parsedSnap.sanChoi) ? parsedSnap.sanChoi : [],
+              confirmedNAByYear: parsedSnap.confirmedNAByYear || {},
+            });
+            updatedSnap.catalogVersion = nextVer;
+            const serializedSnap = JSON.stringify(updatedSnap);
+            if (serializedSnap.length <= 580000) {
+              await setDoc(snapRef, {
+                configId: 'catalogSnapshot',
+                key: 'catalogSnapshot',
+                value: serializedSnap,
+                isOfficial: true,
+                updatedBy: safeId(actorUid),
+                updatedAt: serverTimestamp(),
+              });
+              nextSnapshotVer = nextVer;
+            }
+          }
+        }
+      } catch {
+        // Fallback cleanly if catalogSnapshot does not exist or exceeds size
+      }
+    }
+
     const sentinelRef = doc(db, 'config', 'cloudBootstrap');
     const existing = await getDoc(sentinelRef);
     let prevMeta: Record<string, unknown> = {};
@@ -409,7 +528,8 @@ async function bumpCloudCatalogVersion(extraMeta?: Record<string, unknown>): Pro
     const nextMeta = {
       ...prevMeta,
       ...(extraMeta || {}),
-      catalogVersion: Date.now(),
+      catalogVersion: nextVer,
+      snapshotVersion: nextSnapshotVer || '',
       updatedAtIso: new Date().toISOString(),
     };
     const sentinelValue = clip(JSON.stringify(nextMeta), 20000);
@@ -600,19 +720,72 @@ function toCloudModuleRecordDoc(
   };
 }
 
-function toCloudReportDoc(r: BaoCaoRecord, ownerUid: string, fallbackSchoolYear = '2026-2027') {
+function toCloudReportDoc(
+  r: BaoCaoRecord,
+  ownerUid: string,
+  fallbackSchoolYear = '2026-2027'
+): {
+  baoCaoId: string;
+  title: string;
+  loaiBaoCao: string;
+  phamVi: BaoCaoRecord['phamVi'];
+  status: WorkflowStatus;
+  recordStatus: 'ACTIVE' | 'INACTIVE' | 'MERGED' | 'ARCHIVED';
+  schoolYear: string;
+  payloadJson: string;
+  createdBy: string;
+  createdAt: ReturnType<typeof serverTimestamp>;
+  updatedAt: ReturnType<typeof serverTimestamp>;
+  donViId?: string;
+  lienDoiId?: string;
+} {
   const sy = normalizeSchoolYear(r.schoolYear || fallbackSchoolYear);
-  const normalized = { ...r, schoolYear: sy };
-  return {
+  const validStatuses: WorkflowStatus[] = [
+    'DRAFT',
+    'SUBMITTED',
+    'UNDER_REVIEW',
+    'NEED_REVISION',
+    'APPROVED',
+    'LOCKED',
+  ];
+  const st = validStatuses.includes(r.status) ? r.status : 'DRAFT';
+  const recSt = normalizeRecordStatus(r.recordStatus);
+  const normalized: BaoCaoRecord = {
+    ...r,
+    schoolYear: sy,
+    status: st,
+    recordStatus: recSt,
+  };
+  const docPayload: {
+    baoCaoId: string;
+    title: string;
+    loaiBaoCao: string;
+    phamVi: BaoCaoRecord['phamVi'];
+    status: WorkflowStatus;
+    recordStatus: 'ACTIVE' | 'INACTIVE' | 'MERGED' | 'ARCHIVED';
+    schoolYear: string;
+    payloadJson: string;
+    createdBy: string;
+    createdAt: ReturnType<typeof serverTimestamp>;
+    updatedAt: ReturnType<typeof serverTimestamp>;
+    donViId?: string;
+    lienDoiId?: string;
+  } = {
     baoCaoId: safeId(r.baoCaoId),
     title: clip(r.tieuDe || r.baoCaoId, 300),
     loaiBaoCao: clip(r.loaiBaoCao, 64),
     phamVi: r.phamVi,
+    status: st,
+    recordStatus: recSt,
     schoolYear: clip(sy, 20),
     payloadJson: clip(JSON.stringify(normalized), 200000),
     createdBy: safeId(ownerUid),
     createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
   };
+  if (r.donViId) docPayload.donViId = safeId(r.donViId);
+  if (r.lienDoiId) docPayload.lienDoiId = safeId(r.lienDoiId);
+  return docPayload;
 }
 
 function toCloudScoringRunDoc(r: ScoringRunRecord, ownerUid: string, fallbackSchoolYear = '2026-2027') {
@@ -631,8 +804,9 @@ function toCloudScoringRunDoc(r: ScoringRunRecord, ownerUid: string, fallbackSch
 }
 
 /**
- * Resolves the signed-in Firebase Auth user's RBAC binding from Firestore.
- * For the verified owner (OWNER_SUPER_ADMIN_EMAIL), auto-bootstraps their own binding.
+ * Resolves the signed-in Firebase Auth user's RBAC binding.
+ * Fast-path: reads verified JWT Custom Claims (`ctRoles`, `ctDonViIds`, `ctLienDoiIds`, `ctUserId`)
+ * in 0ms with 0 Firestore reads, and deduplicates concurrent in-flight lookups per UID.
  */
 export async function getOrBootstrapUserBinding(
   fallbackUsers: UserAccount[]
@@ -641,63 +815,102 @@ export async function getOrBootstrapUserBinding(
   if (!fbUser) return null;
 
   const uid = fbUser.uid;
-  const email = (fbUser.email || '').trim().toLowerCase();
-  const isOwner = fbUser.emailVerified && email === OWNER_SUPER_ADMIN_EMAIL;
+  const existingInflight = inflightBindingPromises.get(uid);
+  if (existingInflight) return existingInflight;
 
-  try {
-    const snap = await getDoc(doc(db, 'userBindings', uid));
-    if (snap.exists()) {
-      const data = snap.data() as CloudUserBinding;
-      return data;
-    }
-  } catch (error) {
-    if (!isOwner) {
-      console.warn('Could not read userBinding:', error);
-      return null;
-    }
-  }
+  const task = (async (): Promise<CloudUserBinding | null> => {
+    const email = (fbUser.email || '').trim().toLowerCase();
+    const isOwner = fbUser.emailVerified && email === OWNER_SUPER_ADMIN_EMAIL;
 
-  if (isOwner) {
-    const ownerProfile = fallbackUsers.find(
-      (u) => (u.email || '').trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL
-    );
-    const bindingDoc: CloudUserBinding = {
-      uid,
-      userId: safeId(ownerProfile?.userId || 'USR-OWNER'),
-      username: OWNER_SUPER_ADMIN_EMAIL,
-      authEmail: OWNER_SUPER_ADMIN_EMAIL,
-      roles: ['SUPER_ADMIN', 'CITY_ADMIN'],
-      donViIds: ['DV-TPCT'],
-      lienDoiIds: [],
-      active: true,
-    };
+    // 1. Zero-Read Fast-Path via Firebase Auth Custom Claims (minted by provisionAccounts.ts)
     try {
-      const existingBinding = await getDoc(doc(db, 'userBindings', uid));
-      if (!existingBinding.exists()) {
-        await setDoc(doc(db, 'userBindings', uid), {
-          ...bindingDoc,
-          boundBy: uid,
-          updatedAt: serverTimestamp(),
-        });
-      }
-      const existingAdmin = await getDoc(doc(db, 'admins', uid));
-      if (!existingAdmin.exists()) {
-        await setDoc(doc(db, 'admins', uid), {
+      const tokenRes = await fbUser.getIdTokenResult(false);
+      const claims = tokenRes.claims as Record<string, unknown>;
+      if (
+        claims &&
+        claims.ctActive === true &&
+        typeof claims.ctUserId === 'string' &&
+        claims.ctUserId &&
+        Array.isArray(claims.ctRoles) &&
+        claims.ctRoles.length > 0
+      ) {
+        return {
           uid,
-          email: OWNER_SUPER_ADMIN_EMAIL,
-          role: 'SUPER_ADMIN',
-          grantedBy: uid,
-          createdAt: serverTimestamp(),
-        });
+          userId: String(claims.ctUserId),
+          username: typeof claims.ctUsername === 'string' ? claims.ctUsername : undefined,
+          authEmail: fbUser.email || undefined,
+          roles: claims.ctRoles as RoleCode[],
+          donViIds: Array.isArray(claims.ctDonViIds) ? (claims.ctDonViIds as string[]) : [],
+          lienDoiIds: Array.isArray(claims.ctLienDoiIds) ? (claims.ctLienDoiIds as string[]) : [],
+          active: true,
+        };
+      }
+    } catch {
+      // Fallback to Firestore userBindings/{uid}
+    }
+
+    // 2. Fallback to Firestore document /userBindings/{uid}
+    try {
+      const snap = await getDoc(doc(db, 'userBindings', uid));
+      if (snap.exists()) {
+        const data = snap.data() as CloudUserBinding;
+        return data;
       }
     } catch (error) {
-      // Owner is authenticated via verified Google token even if bootstrap write hits transient error
-      console.warn('Owner binding bootstrap warning:', error);
+      if (!isOwner) {
+        console.warn('Could not read userBinding:', error);
+        return null;
+      }
     }
-    return bindingDoc;
-  }
 
-  return null;
+    if (isOwner) {
+      const ownerProfile = fallbackUsers.find(
+        (u) => (u.email || '').trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL
+      );
+      const bindingDoc: CloudUserBinding = {
+        uid,
+        userId: safeId(ownerProfile?.userId || 'USR-OWNER'),
+        username: OWNER_SUPER_ADMIN_EMAIL,
+        authEmail: OWNER_SUPER_ADMIN_EMAIL,
+        roles: ['SUPER_ADMIN', 'CITY_ADMIN'],
+        donViIds: ['DV-TPCT'],
+        lienDoiIds: [],
+        active: true,
+      };
+      try {
+        const existingBinding = await getDoc(doc(db, 'userBindings', uid));
+        if (!existingBinding.exists()) {
+          await setDoc(doc(db, 'userBindings', uid), {
+            ...bindingDoc,
+            boundBy: uid,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        const existingAdmin = await getDoc(doc(db, 'admins', uid));
+        if (!existingAdmin.exists()) {
+          await setDoc(doc(db, 'admins', uid), {
+            uid,
+            email: OWNER_SUPER_ADMIN_EMAIL,
+            role: 'SUPER_ADMIN',
+            grantedBy: uid,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        console.warn('Owner binding bootstrap warning:', error);
+      }
+      return bindingDoc;
+    }
+
+    return null;
+  })();
+
+  inflightBindingPromises.set(uid, task);
+  try {
+    return await task;
+  } finally {
+    inflightBindingPromises.delete(uid);
+  }
 }
 
 export async function isCloudBootstrapped(): Promise<boolean> {
@@ -804,7 +1017,14 @@ export async function syncCatalogAndDataToCloud(
 
   state.CONFIG.forEach((c) => {
     const id = safeId(c.configId);
-    if (id === 'cloudBootstrap' || id === 'confirmedNA' || id.startsWith('confirmedNA_')) return;
+    if (
+      id === 'cloudBootstrap' ||
+      id === 'catalogSnapshot' ||
+      id === 'confirmedNA' ||
+      id.startsWith('confirmedNA_')
+    ) {
+      return;
+    }
     const full = {
       configId: id,
       key: clip(c.key || id, 100) || id,
@@ -899,15 +1119,21 @@ export async function syncCatalogAndDataToCloud(
 
   state.BAO_CAO.forEach((r) => {
     const full = toCloudReportDoc(r, actorUid, activeSy);
+    const reportUpdate: Record<string, unknown> = {
+      title: full.title,
+      payloadJson: full.payloadJson,
+      status: full.status,
+      recordStatus: full.recordStatus,
+      updatedAt: full.updatedAt,
+    };
+    if (full.donViId) reportUpdate.donViId = full.donViId;
+    if (full.lienDoiId) reportUpdate.lienDoiId = full.lienDoiId;
     ops.push({
       collection: 'reports',
       id: full.baoCaoId,
       ref: doc(db, 'reports', full.baoCaoId),
       createData: full,
-      updateData: {
-        title: full.title,
-        payloadJson: full.payloadJson,
-      },
+      updateData: reportUpdate,
     });
     summary.reports += 1;
   });
@@ -1040,12 +1266,58 @@ export async function syncCatalogAndDataToCloud(
     }
   }
 
-  // Write sentinel with new catalogVersion so all clients refresh their catalog cache
+  // Write merged single-document catalogSnapshot (~110KB) + cloudBootstrap sentinel
   invalidateCloudCatalogCache();
+  const nextCatalogVer = String(Date.now());
+  let wroteSnapshotVer = '';
+  try {
+    const snapshotPayload: CatalogSnapshotPayload = {
+      catalogVersion: nextCatalogVer,
+      donVi: state.DON_VI,
+      lienDoi: state.LIEN_DOI,
+      configs: state.CONFIG.filter((c) => {
+        const cid = safeId(c.configId);
+        return (
+          cid !== 'cloudBootstrap' &&
+          cid !== 'catalogSnapshot' &&
+          cid !== 'confirmedNA' &&
+          !cid.startsWith('confirmedNA_')
+        );
+      }),
+      sanChoi: state.SAN_CHOI_TW,
+      confirmedNAByYear: naByYearToSync,
+    };
+    const snapshotJson = JSON.stringify(snapshotPayload);
+    if (snapshotJson.length <= 580000) {
+      const snapRef = doc(db, 'config', 'catalogSnapshot');
+      if (existingConfig.has('catalogSnapshot')) {
+        await updateDoc(snapRef, {
+          value: snapshotJson,
+          isOfficial: true,
+          updatedBy: safeId(actorUid),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(snapRef, {
+          configId: 'catalogSnapshot',
+          key: 'catalogSnapshot',
+          value: snapshotJson,
+          isOfficial: true,
+          updatedBy: safeId(actorUid),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      wroteSnapshotVer = nextCatalogVer;
+    }
+  } catch (snapErr) {
+    console.warn('Could not write config/catalogSnapshot (falling back to multi-doc catalog):', snapErr);
+  }
+
   const sentinelRef = doc(db, 'config', 'cloudBootstrap');
   const sentinelValue = JSON.stringify({
     syncedAt: new Date().toISOString(),
-    catalogVersion: Date.now(),
+    catalogVersion: nextCatalogVer,
+    snapshotVersion: wroteSnapshotVer,
     ...summary,
   });
   try {
@@ -1259,14 +1531,88 @@ export async function provisionManyCloudUsers(
   return result;
 }
 
+async function tryLoadCatalogSnapshotFast(
+  expectedCatalogVersion: string,
+  expectedSnapshotVersion: string
+): Promise<CatalogSnapshotPayload | null> {
+  if (!expectedSnapshotVersion || expectedSnapshotVersion !== expectedCatalogVersion) {
+    return null;
+  }
+  const fbUser = auth.currentUser;
+  if (!fbUser) return null;
+
+  // 1. Try Cloudflare Pages Function Edge Cache (/api/catalog) -> 0 Firestore reads for 399/400 concurrent users
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    try {
+      const idToken = await fbUser.getIdToken(false);
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 2200);
+      try {
+        const edgeRes = await fetch(
+          `/api/catalog?v=${encodeURIComponent(expectedSnapshotVersion)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              Accept: 'application/json',
+            },
+            signal: ctrl.signal,
+          }
+        );
+        if (edgeRes.ok) {
+          const ct = edgeRes.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
+            const parsed = (await edgeRes.json()) as CatalogSnapshotPayload;
+            if (
+              parsed &&
+              String(parsed.catalogVersion) === expectedSnapshotVersion &&
+              Array.isArray(parsed.donVi) &&
+              parsed.donVi.length > 0 &&
+              Array.isArray(parsed.lienDoi)
+            ) {
+              return parsed;
+            }
+          }
+        }
+      } finally {
+        window.clearTimeout(timer);
+      }
+    } catch {
+      // Fallback to direct 1-doc Firestore read (e.g. local Vite dev or pure static hosting)
+    }
+  }
+
+  // 2. Direct 1-document read on Firestore (`config/catalogSnapshot`) -> 1 read instead of ~365 reads
+  try {
+    const snap = await getDoc(doc(db, 'config', 'catalogSnapshot'));
+    if (snap.exists()) {
+      const parsed = JSON.parse(String(snap.data().value || '{}')) as CatalogSnapshotPayload;
+      if (
+        parsed &&
+        String(parsed.catalogVersion) === expectedSnapshotVersion &&
+        Array.isArray(parsed.donVi) &&
+        parsed.donVi.length > 0 &&
+        Array.isArray(parsed.lienDoi)
+      ) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to legacy 4-collection fetch
+  }
+
+  return null;
+}
+
 /**
  * Tải danh mục tĩnh (donVi, lienDoi, config, sanChoi, confirmedNA_${schoolYear})
- * sử dụng bộ đệm theo phiên + version của cloudBootstrap để giảm ~365 lượt đọc mỗi lần F5/đăng nhập lại.
+ * sử dụng bộ đệm bền vững theo version của cloudBootstrap + Edge Cache / 1-Doc Snapshot.
  */
 async function loadStaticCatalogWithCache(
   activeSchoolYear: string,
   remoteVersion: string,
-  forceRefresh: boolean
+  forceRefresh: boolean,
+  catalogVersion = '',
+  snapshotVersion = ''
 ): Promise<{
   donVis: DonVi[];
   lienDois: LienDoi[];
@@ -1346,6 +1692,48 @@ async function loadStaticCatalogWithCache(
   }
 
   catalogCacheMisses += 1;
+
+  // Fast-path on Cold Cache Miss: Cloudflare Edge Cache (0 reads) or Single-Doc catalogSnapshot (1 read vs ~365 reads)
+  const fastSnapshot = await tryLoadCatalogSnapshotFast(
+    catalogVersion || remoteVersion,
+    snapshotVersion
+  );
+  if (fastSnapshot) {
+    const sanChoiByYear: Record<string, SanChoiTW[]> = {};
+    (fastSnapshot.sanChoi || []).forEach((sc) => {
+      const sy = normalizeSchoolYear(sc.schoolYear || activeSchoolYear);
+      if (!sanChoiByYear[sy]) sanChoiByYear[sy] = [];
+      sanChoiByYear[sy].push({ ...sc, schoolYear: sy });
+    });
+    if (!sanChoiByYear[activeSchoolYear]) {
+      sanChoiByYear[activeSchoolYear] = [];
+    }
+    const confirmedNAByYear: Record<string, ConfirmedNAMap> = {
+      ...(fastSnapshot.confirmedNAByYear || {}),
+    };
+    if (confirmedNAByYear[activeSchoolYear] === undefined) {
+      confirmedNAByYear[activeSchoolYear] = {};
+    }
+    const nextCache: CloudCatalogCache = {
+      version: remoteVersion,
+      cachedAt: Date.now(),
+      donVi: fastSnapshot.donVi,
+      lienDoi: fastSnapshot.lienDoi,
+      configs: Array.isArray(fastSnapshot.configs) ? fastSnapshot.configs : [],
+      sanChoiByYear,
+      confirmedNAByYear,
+    };
+    writeStoredCatalogCache(nextCache);
+    return {
+      donVis: nextCache.donVi,
+      lienDois: nextCache.lienDoi,
+      sanChois: sanChoiByYear[activeSchoolYear],
+      configs: nextCache.configs,
+      confirmedNA: confirmedNAByYear[activeSchoolYear],
+      confirmedNAByYear: { ...confirmedNAByYear },
+    };
+  }
+
   const [dvDocs, ldDocs, scDocs, cfgDocs] = await Promise.all([
     fetchPaginatedDocs(collection(db, 'donVi'), [], DEFAULT_PAGE_SIZE),
     fetchPaginatedDocs(collection(db, 'lienDoi'), [], DEFAULT_PAGE_SIZE),
@@ -1395,7 +1783,7 @@ async function loadStaticCatalogWithCache(
 
   cfgDocs.forEach((d) => {
     const data = d.data();
-    if (d.id === 'cloudBootstrap') return;
+    if (d.id === 'cloudBootstrap' || d.id === 'catalogSnapshot') return;
     if (d.id.startsWith('confirmedNA_')) {
       const sy = normalizeSchoolYear(d.id.slice('confirmedNA_'.length));
       try {
@@ -1452,9 +1840,208 @@ async function loadStaticCatalogWithCache(
   };
 }
 
+function buildRecordsDeltaKey(uid: string, schoolYear: string): string {
+  return `${RECORDS_DELTA_PREFIX}:${uid}:${schoolYear}`;
+}
+
+function readRecordsDeltaCache(uid: string, schoolYear: string): RecordsDeltaCachePayload | null {
+  const key = buildRecordsDeltaKey(uid, schoolYear);
+  const mem = memoryRecordsDeltaCache.get(key);
+  if (mem) return mem;
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RecordsDeltaCachePayload;
+    if (
+      parsed &&
+      typeof parsed.syncedAtMs === 'number' &&
+      parsed.syncedAtMs > 0 &&
+      parsed.recordsById &&
+      typeof parsed.recordsById === 'object'
+    ) {
+      memoryRecordsDeltaCache.set(key, parsed);
+      return parsed;
+    }
+  } catch {
+    // Ignore parse error
+  }
+  return null;
+}
+
+function writeRecordsDeltaCache(
+  uid: string,
+  schoolYear: string,
+  recordsById: Record<string, Record<string, unknown>>,
+  syncedAtMs: number
+): void {
+  const key = buildRecordsDeltaKey(uid, schoolYear);
+  const payload: RecordsDeltaCachePayload = { syncedAtMs, recordsById };
+  memoryRecordsDeltaCache.set(key, payload);
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota error
+  }
+}
+
+/**
+ * Tải báo cáo (`reports`) và lịch sử chấm điểm (`scoringRuns`) theo đúng phạm vi RBAC
+ * và hỗ trợ lazy-load khi người dùng mở tab Báo cáo / Chấm điểm (giảm mạnh tải lúc đăng nhập).
+ */
+export async function fetchCloudReportsAndScoring(
+  binding: CloudUserBinding,
+  schoolYear: string
+): Promise<{ reports: BaoCaoRecord[]; scoringRuns: ScoringRunRecord[] }> {
+  const fbUser = auth.currentUser;
+  if (!fbUser) return { reports: [], scoringRuns: [] };
+
+  const activeSchoolYear = normalizeSchoolYear(schoolYear);
+  const isCityAdmin =
+    (fbUser.emailVerified && (fbUser.email || '').trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL) ||
+    binding.roles.includes('SUPER_ADMIN') ||
+    binding.roles.includes('CITY_ADMIN');
+  const isCityReader = isCityAdmin || binding.roles.includes('AUDITOR');
+  const isDistrict = binding.roles.includes('DISTRICT_ADMIN') && !isCityAdmin;
+
+  const fetchScopedReports = async (): Promise<BaoCaoRecord[]> => {
+    const byId = new Map<string, BaoCaoRecord>();
+    const ingestDocs = (docs: QueryDocumentSnapshot<DocumentData>[]) => {
+      docs.forEach((d) => {
+        const raw = d.data();
+        if (raw.recordStatus === 'ARCHIVED') return;
+        try {
+          const parsed = JSON.parse(String(raw.payloadJson || '{}')) as BaoCaoRecord;
+          if (parsed && parsed.baoCaoId && parsed.recordStatus !== 'ARCHIVED') {
+            if (raw.status) parsed.status = raw.status as WorkflowStatus;
+            if (raw.donViId && !parsed.donViId) parsed.donViId = String(raw.donViId);
+            if (raw.lienDoiId && !parsed.lienDoiId) parsed.lienDoiId = String(raw.lienDoiId);
+            byId.set(parsed.baoCaoId, parsed);
+          }
+        } catch {
+          // ignore malformed
+        }
+      });
+    };
+
+    try {
+      if (isCityReader) {
+        const docs = await fetchPaginatedDocs(
+          collection(db, 'reports'),
+          [where('schoolYear', '==', activeSchoolYear)],
+          DEFAULT_PAGE_SIZE
+        );
+        ingestDocs(docs);
+      } else if (isDistrict && binding.donViIds.length > 0) {
+        const dvQueries = binding.donViIds.slice(0, 15).map((dvId) =>
+          fetchPaginatedDocs(
+            collection(db, 'reports'),
+            [where('donViId', '==', dvId), where('schoolYear', '==', activeSchoolYear)],
+            200
+          )
+        );
+        const ownQuery = fetchPaginatedDocs(
+          collection(db, 'reports'),
+          [where('createdBy', '==', fbUser.uid), where('schoolYear', '==', activeSchoolYear)],
+          200
+        );
+        const [dvGroups, ownDocs] = await Promise.all([Promise.all(dvQueries), ownQuery]);
+        dvGroups.forEach(ingestDocs);
+        ingestDocs(ownDocs);
+      } else if (binding.lienDoiIds.length > 0) {
+        const ldQueries = binding.lienDoiIds.slice(0, 20).map((ldId) =>
+          fetchPaginatedDocs(
+            collection(db, 'reports'),
+            [where('lienDoiId', '==', ldId), where('schoolYear', '==', activeSchoolYear)],
+            200
+          )
+        );
+        const ownQuery = fetchPaginatedDocs(
+          collection(db, 'reports'),
+          [where('createdBy', '==', fbUser.uid), where('schoolYear', '==', activeSchoolYear)],
+          200
+        );
+        const [ldGroups, ownDocs] = await Promise.all([Promise.all(ldQueries), ownQuery]);
+        ldGroups.forEach(ingestDocs);
+        ingestDocs(ownDocs);
+      }
+    } catch (err) {
+      console.warn('Scoped reports fetch warning:', err);
+    }
+
+    return Array.from(byId.values()).sort((a, b) =>
+      (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')
+    );
+  };
+
+  const fetchScopedScoringRuns = async (): Promise<ScoringRunRecord[]> => {
+    const byId = new Map<string, ScoringRunRecord>();
+    const ingestDocs = (docs: QueryDocumentSnapshot<DocumentData>[]) => {
+      docs.forEach((d) => {
+        try {
+          const parsed = JSON.parse(String(d.data().payloadJson || '{}')) as ScoringRunRecord;
+          if (parsed && parsed.chamDiemId) {
+            byId.set(parsed.chamDiemId, parsed);
+          }
+        } catch {
+          // ignore malformed
+        }
+      });
+    };
+
+    try {
+      if (isCityReader) {
+        const docs = await fetchPaginatedDocs(
+          collection(db, 'scoringRuns'),
+          [where('schoolYear', '==', activeSchoolYear)],
+          DEFAULT_PAGE_SIZE
+        );
+        ingestDocs(docs);
+      } else if (isDistrict && binding.donViIds.length > 0) {
+        const snaps = await Promise.all(
+          binding.donViIds.slice(0, 15).map((dvId) =>
+            fetchPaginatedDocs(
+              collection(db, 'scoringRuns'),
+              [where('scopeId', '==', dvId), where('schoolYear', '==', activeSchoolYear)],
+              100
+            )
+          )
+        );
+        snaps.forEach(ingestDocs);
+      } else if (binding.lienDoiIds.length > 0) {
+        const snaps = await Promise.all(
+          binding.lienDoiIds.slice(0, 20).map((ldId) =>
+            fetchPaginatedDocs(
+              collection(db, 'scoringRuns'),
+              [where('scopeId', '==', ldId), where('schoolYear', '==', activeSchoolYear)],
+              100
+            )
+          )
+        );
+        snaps.forEach(ingestDocs);
+      }
+    } catch (err) {
+      console.warn('Scoped scoringRuns fetch warning:', err);
+    }
+
+    return Array.from(byId.values()).sort((a, b) =>
+      (b.calculatedAt || '').localeCompare(a.calculatedAt || '')
+    );
+  };
+
+  const [reports, scoringRuns] = await Promise.all([
+    fetchScopedReports(),
+    fetchScopedScoringRuns(),
+  ]);
+
+  return { reports, scoringRuns };
+}
+
 /**
  * Loads the cloud database scoped strictly to the signed-in user's RBAC binding
- * and activeSchoolYear, using cursor pagination and versioned static catalog caching.
+ * and activeSchoolYear, with in-flight deduplication, Delta Sync on `records`,
+ * Edge/1-doc `catalogSnapshot` caching, and deferred lazy-loading of heavy reports.
  */
 export async function fetchCloudDatabaseState(
   baseState: DatabaseState,
@@ -1466,113 +2053,129 @@ export async function fetchCloudDatabaseState(
 
   const activeSchoolYear = normalizeSchoolYear(options?.schoolYear || baseState.schoolYear);
   const forceRefresh = Boolean(options?.forceRefreshCatalog);
+  const includeReports = Boolean(options?.includeReportsAndScoring);
+  const inflightKey = `${fbUser.uid}:${activeSchoolYear}:${forceRefresh ? '1' : '0'}:${includeReports ? '1' : '0'}`;
 
-  const probe = await probeCloudBootstrap(forceRefresh);
-  if (!probe.bootstrapped) return { state: { ...baseState, schoolYear: activeSchoolYear }, bootstrapped: false };
+  const existingInflight = inflightStatePromises.get(inflightKey);
+  if (existingInflight) return existingInflight;
 
-  const isCityAdmin =
-    (fbUser.emailVerified && (fbUser.email || '').trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL) ||
-    binding.roles.includes('SUPER_ADMIN') ||
-    binding.roles.includes('CITY_ADMIN');
-  const isCityReader = isCityAdmin || binding.roles.includes('AUDITOR');
-  const isDistrict = binding.roles.includes('DISTRICT_ADMIN') && !isCityAdmin;
-
-  // 1. Tải danh mục tĩnh (cache theo phiên/version) song song với dữ liệu động theo Năm học (phân trang đầy đủ)
-  const fetchScopedRecords = async (): Promise<Array<Record<string, unknown>>> => {
-    if (isCityReader) {
-      const docs = await fetchPaginatedDocs(
-        collection(db, 'records'),
-        [where('schoolYear', '==', activeSchoolYear)],
-        DEFAULT_PAGE_SIZE
-      );
-      return docs.map((d) => d.data());
+  const task = (async (): Promise<{ state: DatabaseState; bootstrapped: boolean }> => {
+    const probe = await probeCloudBootstrap(forceRefresh);
+    if (!probe.bootstrapped) {
+      return { state: { ...baseState, schoolYear: activeSchoolYear }, bootstrapped: false };
     }
-    if (isDistrict && binding.donViIds.length > 0) {
-      const byId = new Map<string, Record<string, unknown>>();
-      if (binding.donViIds.length <= 15) {
+
+    const isCityAdmin =
+      (fbUser.emailVerified && (fbUser.email || '').trim().toLowerCase() === OWNER_SUPER_ADMIN_EMAIL) ||
+      binding.roles.includes('SUPER_ADMIN') ||
+      binding.roles.includes('CITY_ADMIN');
+    const isCityReader = isCityAdmin || binding.roles.includes('AUDITOR');
+    const isDistrict = binding.roles.includes('DISTRICT_ADMIN') && !isCityAdmin;
+
+    // 1. Tải records với Delta Sync (`updatedAt > syncedAtMs - 60s`) giảm ~90% lượt đọc khi đăng nhập lại hàng tháng
+    const fetchScopedRecords = async (): Promise<Array<Record<string, unknown>>> => {
+      const deltaCache = !forceRefresh ? readRecordsDeltaCache(fbUser.uid, activeSchoolYear) : null;
+      const sinceConstraint: QueryConstraint[] = deltaCache
+        ? [where('updatedAt', '>', Timestamp.fromMillis(Math.max(0, deltaCache.syncedAtMs - 60_000)))]
+        : [];
+      const fetchStartMs = Date.now();
+      const mergedById: Record<string, Record<string, unknown>> = deltaCache
+        ? { ...deltaCache.recordsById }
+        : {};
+
+      if (isCityReader) {
+        const docs = await fetchPaginatedDocs(
+          collection(db, 'records'),
+          [where('schoolYear', '==', activeSchoolYear), ...sinceConstraint],
+          DEFAULT_PAGE_SIZE
+        );
+        docs.forEach((d) => {
+          mergedById[d.id] = d.data();
+        });
+        writeRecordsDeltaCache(fbUser.uid, activeSchoolYear, mergedById, fetchStartMs);
+        return Object.values(mergedById);
+      }
+
+      if (isDistrict && binding.donViIds.length > 0) {
+        if (binding.donViIds.length <= 15) {
+          const snaps = await Promise.all(
+            binding.donViIds.map((dvId) =>
+              fetchPaginatedDocs(
+                collection(db, 'records'),
+                [where('donViId', '==', dvId), where('schoolYear', '==', activeSchoolYear), ...sinceConstraint],
+                DEFAULT_PAGE_SIZE
+              )
+            )
+          );
+          snaps.flat().forEach((d) => {
+            mergedById[d.id] = d.data();
+          });
+        } else {
+          for (let i = 0; i < binding.donViIds.length; i += 30) {
+            const chunk = binding.donViIds.slice(i, i + 30);
+            const docs = await fetchPaginatedDocs(
+              collection(db, 'records'),
+              [where('donViId', 'in', chunk), where('schoolYear', '==', activeSchoolYear)],
+              DEFAULT_PAGE_SIZE
+            );
+            docs.forEach((d) => {
+              mergedById[d.id] = d.data();
+            });
+          }
+        }
+        writeRecordsDeltaCache(fbUser.uid, activeSchoolYear, mergedById, fetchStartMs);
+        return Object.values(mergedById);
+      }
+
+      if (binding.lienDoiIds.length > 0) {
         const snaps = await Promise.all(
-          binding.donViIds.map((dvId) =>
+          binding.lienDoiIds.slice(0, 20).map((ldId) =>
             fetchPaginatedDocs(
               collection(db, 'records'),
-              [where('donViId', '==', dvId), where('schoolYear', '==', activeSchoolYear)],
+              [where('lienDoiId', '==', ldId), where('schoolYear', '==', activeSchoolYear), ...sinceConstraint],
               DEFAULT_PAGE_SIZE
             )
           )
         );
-        snaps.flat().forEach((d) => byId.set(d.id, d.data()));
-      } else {
-        for (let i = 0; i < binding.donViIds.length; i += 30) {
-          const chunk = binding.donViIds.slice(i, i + 30);
-          const docs = await fetchPaginatedDocs(
-            collection(db, 'records'),
-            [where('donViId', 'in', chunk), where('schoolYear', '==', activeSchoolYear)],
-            DEFAULT_PAGE_SIZE
-          );
-          docs.forEach((d) => byId.set(d.id, d.data()));
-        }
+        snaps.flat().forEach((d) => {
+          mergedById[d.id] = d.data();
+        });
+        writeRecordsDeltaCache(fbUser.uid, activeSchoolYear, mergedById, fetchStartMs);
+        return Object.values(mergedById);
       }
-      return Array.from(byId.values());
-    }
-    if (binding.lienDoiIds.length > 0) {
-      const byId = new Map<string, Record<string, unknown>>();
-      const snaps = await Promise.all(
-        binding.lienDoiIds.slice(0, 20).map((ldId) =>
-          fetchPaginatedDocs(
-            collection(db, 'records'),
-            [where('lienDoiId', '==', ldId), where('schoolYear', '==', activeSchoolYear)],
-            DEFAULT_PAGE_SIZE
-          )
-        )
-      );
-      snaps.flat().forEach((d) => byId.set(d.id, d.data()));
-      return Array.from(byId.values());
-    }
-    return [];
-  };
+      return [];
+    };
 
-  const [catalog, rpDocs, srDocs, recordDocs, dispatches] = await Promise.all([
-    loadStaticCatalogWithCache(activeSchoolYear, probe.version, forceRefresh),
-    fetchPaginatedDocs(
-      collection(db, 'reports'),
-      [where('schoolYear', '==', activeSchoolYear)],
-      DEFAULT_PAGE_SIZE
-    ),
-    fetchPaginatedDocs(
-      collection(db, 'scoringRuns'),
-      [where('schoolYear', '==', activeSchoolYear)],
-      DEFAULT_PAGE_SIZE
-    ),
-    fetchScopedRecords(),
-    fetchCloudDispatchesForBinding(binding, isCityReader, isDistrict, activeSchoolYear),
-  ]);
+    const [catalog, lazyReportsScoring, recordDocs, dispatches] = await Promise.all([
+      loadStaticCatalogWithCache(
+        activeSchoolYear,
+        probe.version,
+        forceRefresh,
+        probe.catalogVersion,
+        probe.snapshotVersion
+      ),
+      includeReports
+        ? fetchCloudReportsAndScoring(binding, activeSchoolYear)
+        : Promise.resolve(null),
+      fetchScopedRecords(),
+      fetchCloudDispatchesForBinding(binding, isCityReader, isDistrict, activeSchoolYear),
+    ]);
 
-  const { donVis, lienDois, sanChois, configs } = catalog;
-  const confirmedNA = catalog.confirmedNA ?? {};
-  const mergedConfirmedNAByYear: Record<string, ConfirmedNAMap> = {
-    ...(baseState.confirmedNAByYear || {}),
-    ...catalog.confirmedNAByYear,
-    [activeSchoolYear]: confirmedNA,
-  };
+    const { donVis, lienDois, sanChois, configs } = catalog;
+    const confirmedNA = catalog.confirmedNA ?? {};
+    const mergedConfirmedNAByYear: Record<string, ConfirmedNAMap> = {
+      ...(baseState.confirmedNAByYear || {}),
+      ...catalog.confirmedNAByYear,
+      [activeSchoolYear]: confirmedNA,
+    };
 
-  const reports: BaoCaoRecord[] = rpDocs
-    .map((d) => {
-      try {
-        return JSON.parse(String(d.data().payloadJson || '{}')) as BaoCaoRecord;
-      } catch {
-        return null;
-      }
-    })
-    .filter((x): x is BaoCaoRecord => Boolean(x && x.baoCaoId));
+    const reports: BaoCaoRecord[] = lazyReportsScoring
+      ? lazyReportsScoring.reports
+      : baseState.BAO_CAO.filter((r) => !r.schoolYear || r.schoolYear === activeSchoolYear);
 
-  const scoringRuns: ScoringRunRecord[] = srDocs
-    .map((d) => {
-      try {
-        return JSON.parse(String(d.data().payloadJson || '{}')) as ScoringRunRecord;
-      } catch {
-        return null;
-      }
-    })
-    .filter((x): x is ScoringRunRecord => Boolean(x && x.chamDiemId));
+    const scoringRuns: ScoringRunRecord[] = lazyReportsScoring
+      ? lazyReportsScoring.scoringRuns
+      : baseState.CHAM_DIEM.filter((r) => !r.schoolYear || r.schoolYear === activeSchoolYear);
 
   const tables: Record<string, Array<Record<string, unknown>>> = {};
   BUSINESS_TABLES.forEach((t) => {
@@ -1706,6 +2309,14 @@ export async function fetchCloudDatabaseState(
       VAN_BAN: dispatches,
     },
   };
+  })();
+
+  inflightStatePromises.set(inflightKey, task);
+  try {
+    return await task;
+  } finally {
+    inflightStatePromises.delete(inflightKey);
+  }
 }
 
 async function fetchCloudDispatchesForBinding(
@@ -1915,14 +2526,40 @@ export async function saveCloudRecord(
   }
 }
 
-export async function saveCloudReport(report: BaoCaoRecord): Promise<void> {
+export async function saveCloudReport(report: BaoCaoRecord, isUpdate = false): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   const docData = toCloudReportDoc(report, uid, report.schoolYear);
+  const id = String(docData.baoCaoId);
   try {
-    await setDoc(doc(db, 'reports', docData.baoCaoId), docData);
+    if (isUpdate) {
+      await updateDoc(doc(db, 'reports', id), {
+        title: docData.title,
+        payloadJson: docData.payloadJson,
+        status: docData.status,
+        recordStatus: docData.recordStatus,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'reports', id), docData);
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `reports/${docData.baoCaoId}`);
+    handleFirestoreError(
+      error,
+      isUpdate ? OperationType.UPDATE : OperationType.CREATE,
+      `reports/${id}`
+    );
+  }
+}
+
+export async function deleteCloudReport(baoCaoId: string): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const id = safeId(baoCaoId);
+  try {
+    await deleteDoc(doc(db, 'reports', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `reports/${id}`);
   }
 }
 
@@ -1943,7 +2580,11 @@ export async function saveCloudDonVi(d: DonVi): Promise<void> {
   const docData = toCloudDonViDoc(d, uid);
   try {
     await setDoc(doc(db, 'donVi', docData.donViId), docData);
-    await bumpCloudCatalogVersion();
+    await bumpCloudCatalogVersion(undefined, (prev) => {
+      const idx = prev.donVi.findIndex((x) => x.donViId === d.donViId);
+      const nextDonVi = idx >= 0 ? prev.donVi.map((x, i) => (i === idx ? d : x)) : [...prev.donVi, d];
+      return { ...prev, donVi: nextDonVi };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `donVi/${docData.donViId}`);
   }
@@ -1955,7 +2596,11 @@ export async function saveCloudLienDoi(l: LienDoi): Promise<void> {
   const docData = toCloudLienDoiDoc(l, uid);
   try {
     await setDoc(doc(db, 'lienDoi', docData.lienDoiId), docData);
-    await bumpCloudCatalogVersion();
+    await bumpCloudCatalogVersion(undefined, (prev) => {
+      const idx = prev.lienDoi.findIndex((x) => x.lienDoiId === l.lienDoiId);
+      const nextLienDoi = idx >= 0 ? prev.lienDoi.map((x, i) => (i === idx ? l : x)) : [...prev.lienDoi, l];
+      return { ...prev, lienDoi: nextLienDoi };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `lienDoi/${docData.lienDoiId}`);
   }
@@ -1979,7 +2624,21 @@ export async function saveCloudSystemConfig(
       updatedBy: safeId(uid),
       updatedAt: serverTimestamp(),
     });
-    await bumpCloudCatalogVersion();
+    await bumpCloudCatalogVersion(undefined, (prev) => {
+      const entry: ConfigEntry = {
+        configId: id,
+        group: 'SYSTEM',
+        key: clip(key || id, 100) || id,
+        value: clip(value, 20000),
+        description: '',
+        isOfficial: Boolean(isOfficial),
+        updatedBy: safeId(uid),
+        updatedAt: new Date().toISOString(),
+      };
+      const idx = prev.configs.findIndex((c) => c.configId === id || c.key === entry.key);
+      const nextConfigs = idx >= 0 ? prev.configs.map((c, i) => (i === idx ? entry : c)) : [...prev.configs, entry];
+      return { ...prev, configs: nextConfigs };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `config/${id}`);
   }
@@ -1991,7 +2650,8 @@ export async function saveCloudConfirmedNA(
 ): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
-  const cfgId = confirmedNAConfigId(schoolYear);
+  const sy = normalizeSchoolYear(schoolYear);
+  const cfgId = confirmedNAConfigId(sy);
   try {
     await setDoc(doc(db, 'config', cfgId), {
       configId: cfgId,
@@ -2001,7 +2661,13 @@ export async function saveCloudConfirmedNA(
       updatedBy: safeId(uid),
       updatedAt: serverTimestamp(),
     });
-    await bumpCloudCatalogVersion();
+    await bumpCloudCatalogVersion(undefined, (prev) => ({
+      ...prev,
+      confirmedNAByYear: {
+        ...(prev.confirmedNAByYear || {}),
+        [sy]: confirmedNA || {},
+      },
+    }));
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `config/${cfgId}`);
   }
@@ -2075,18 +2741,59 @@ export async function changeOwnCloudPassword(
   }
 }
 
-export async function markCloudLastLogin(userId: string): Promise<void> {
+/**
+ * Hoãn ghi `lastLoginAt` 5 giây sau khi Dashboard hiển thị và tiết lưu tối đa 1 lần / 12 giờ / user
+ * để 400 người dùng đăng nhập đồng thời tạo 0 lượt ghi tranh chấp ở giây cao điểm.
+ */
+export function markCloudLastLogin(userId: string, previousLastLoginAt?: string): void {
   if (!auth.currentUser) return;
-  try {
-    await updateDoc(doc(db, 'users', safeId(userId)), {
+  const cleanId = safeId(userId);
+  const touchKey = `${LAST_LOGIN_TOUCH_PREFIX}:${cleanId}`;
+
+  if (previousLastLoginAt) {
+    const prevMs = Date.parse(previousLastLoginAt);
+    if (Number.isFinite(prevMs) && Date.now() - prevMs < LAST_LOGIN_WRITE_THROTTLE_MS) {
+      return;
+    }
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const lastTouch = Number(window.localStorage.getItem(touchKey) || '0');
+      if (lastTouch > 0 && Date.now() - lastTouch < LAST_LOGIN_WRITE_THROTTLE_MS) {
+        return;
+      }
+      window.localStorage.setItem(touchKey, String(Date.now()));
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  const runDeferred = () => {
+    if (!auth.currentUser) return;
+    void updateDoc(doc(db, 'users', cleanId), {
       lastLoginAt: new Date().toISOString(),
       updatedAt: serverTimestamp(),
+    }).catch(() => {
+      // Non-fatal
     });
-  } catch {
-    // Non-fatal
+  };
+
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => {
+      const idle = (window as unknown as { requestIdleCallback?: (cb: () => void) => void })
+        .requestIdleCallback;
+      if (typeof idle === 'function') idle(runDeferred);
+      else runDeferred();
+    }, 5000);
+  } else {
+    runDeferred();
   }
 }
 
+/**
+ * Ghi nhật ký hệ thống sử dụng Auto-ID ngẫu nhiên phân tán đều của Firestore
+ * (thay cho tiền tố thời gian tuần tự `LOG-${Date.now()}`) để chống Bigtable hotspotting ở 400 CCU.
+ */
 export async function writeCloudAuditLog(
   action: string,
   tableName: string,
@@ -2095,9 +2802,10 @@ export async function writeCloudAuditLog(
 ): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
-  const logId = `LOG-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)}`;
+  const logRef = doc(collection(db, 'auditLogs'));
+  const logId = logRef.id;
   try {
-    await setDoc(doc(db, 'auditLogs', logId), {
+    await setDoc(logRef, {
       logId,
       userId: safeId(uid),
       action,

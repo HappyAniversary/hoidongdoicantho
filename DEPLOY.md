@@ -4,16 +4,19 @@
 Tài liệu này hướng dẫn từng bước triển khai chính thức hệ thống theo **Phương án 1**:
 - **Frontend**: React 19 + Vite (Static SPA) triển khai trên **Cloudflare Pages** (CDN toàn cầu, băng thông miễn phí không giới hạn).
 - **Backend / Database / Auth**: **Firebase Authentication** + **Cloud Firestore** (gói **Blaze**, region **`asia-southeast1` — Singapore**, độ trễ thấp nhất về Việt Nam ~25–40ms).
-- **Quy mô vận hành**: 103 Xã/Phường + 239 Liên đội (~348 tài khoản gồm Quản trị/Cán bộ TP), chịu tải tốt 200–300 người dùng truy cập đồng thời vào cao điểm nộp/duyệt báo cáo hàng tháng.
+- **Quy mô vận hành**: 103 Xã/Phường + 239 Liên đội (~348 tài khoản gồm Quản trị/Cán bộ TP), tối ưu chuyên sâu cho kịch bản **400+ người dùng đăng nhập đồng thời (400 CCU)** vào các đợt cao điểm nộp/duyệt báo cáo hàng tháng.
 
 ---
 
-## 1. Dự toán chịu tải & chi phí thực tế trên gói Firebase Blaze
+## 1. Dự toán chịu tải 400+ CCU & chi phí thực tế trên gói Firebase Blaze + Cloudflare Pages
 
-Nhờ 03 lớp tối ưu đã tích hợp trong mã nguồn:
-1. **Cache danh mục tĩnh (`donVi`, `lienDoi`, `sanChoi`, `config`) theo phiên & `catalogVersion`**: Mỗi lần người dùng F5 hoặc đăng nhập lại giảm từ ~365 lượt đọc xuống còn **0–1 lượt đọc**.
-2. **Truy vấn cô lập chặt theo cặp Năm học (`where('schoolYear', '==', activeSchoolYear)`)** kết hợp phân trang cursor (`orderBy(documentId())` + `startAfter`): Không quét thừa dữ liệu các năm học cũ và không bị cắt thiếu bản ghi ở cấp Thành phố.
-3. **Firebase Auth miễn phí** cho tới 50.000 MAU (hệ thống chỉ ~348 tài khoản → **\$0/tháng**).
+Nhờ **06 lớp tối ưu chịu tải cao điểm** tích hợp trong mã nguồn:
+1. **JWT Custom Claims (0-Read RBAC) + Khử gọi trùng (`Double-Fetch Deduplication`)**: Nhúng sẵn phân quyền (`ctRoles`, `ctDonViIds`, `ctLienDoiIds`) vào Firebase Auth Token giúp xác thực quyền đọc với **0 lượt đọc phụ** trong Security Rules.
+2. **Gói gộp 1-Document `config/catalogSnapshot` + Cloudflare Pages Function Edge Cache (`/api/catalog`)**: Cache danh mục bền vững không hết hạn theo giờ; ngay cả khi 400 thiết bị mới tinh đăng nhập cùng lúc sau 1 tháng, Cloudflare Edge RAM phục vụ 399 người với **0 lượt đọc Firestore** (hoặc tối đa **1 lượt đọc/thiết bị** nếu không qua Edge, thay vì ~365 lượt đọc).
+3. **IndexedDB Multi-Tab Persistent Cache + Delta Sync (`updatedAt > lastSync`)**: Tháng sau người dùng quay lại chỉ tải các bản ghi có thay đổi mới; `reports` và `scoringRuns` được tải trễ (lazy-load) theo đúng phạm vi đơn vị khi mở tab.
+4. **Hoãn ghi (`Write Deferral`) & Auto-ID ngẫu nhiên cho `auditLogs`**: Tạo **0 lượt ghi tranh chấp** ở giây đăng nhập cao điểm và chống nghẽn shard (Bigtable hotspotting).
+5. **Code-Splitting (`React.lazy` + `manualChunks`) & Tối ưu tài nguyên tĩnh**: Tách riêng `xlsx`, `docx`, `Apps Script` và 8 màn hình nghiệp vụ; nén ảnh WebP (mobile tải 0 byte ảnh banner) + Cloudflare Early Hints (`public/_headers`).
+6. **Firebase Auth miễn phí** cho tới 50.000 MAU (hệ thống ~348 tài khoản → **\$0/tháng**).
 
 Với hạn mức miễn phí hàng ngày của gói Blaze (**50.000 lượt đọc/ngày**, **20.000 lượt ghi/ngày**, **1 GiB lưu trữ**), chi phí vận hành thực tế trung bình ước tính chỉ khoảng **\$0 – \$2/tháng** (chỉ phát sinh vài xu cho dung lượng lưu trữ PITR & Scheduled Backups trên Cloud Storage).
 
@@ -57,7 +60,7 @@ Mặc định hệ thống đang đồng bộ email Chủ sở hữu là `phu.ta
 
 ## 4. Deploy Firestore Security Rules & Composite Indexes
 
-Hệ thống đã có sẵn `firebase.json`, `firestore.rules` và `firestore.indexes.json` (khai báo đầy đủ 14 Composite Indexes cho truy vấn đa năm học: `donViId + schoolYear`, `lienDoiId + schoolYear`, `recipientScope + schoolYear`, `recipientDonViIds + schoolYear`, `senderDonViId + schoolYear`, ...).
+Hệ thống đã có sẵn `firebase.json`, `firestore.rules` và `firestore.indexes.json` (khai báo đầy đủ **19 Composite Indexes** cho truy vấn đa năm học, Delta Sync theo `updatedAt` và cô lập phạm vi Báo cáo `reports`: `donViId + schoolYear`, `lienDoiId + schoolYear`, `schoolYear + updatedAt`, ...).
 
 > **Lưu ý nếu dùng Named Firestore Database** (không phải `(default)`): Thêm trường `"database": "<TEN_DATABASE>"` vào trong khối `"firestore"` của `firebase.json` trước khi chạy lệnh deploy.
 

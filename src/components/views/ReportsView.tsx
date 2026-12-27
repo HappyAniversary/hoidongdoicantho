@@ -6,21 +6,35 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Eye,
   FileSpreadsheet,
   FileText,
   FileType2,
+  FolderCheck,
   ListTree,
+  Lock,
+  Pencil,
   Printer,
+  RotateCcw,
   Save,
   Search,
+  Send,
   Sparkles,
   Table2,
+  Trash2,
 } from 'lucide-react';
 import { REPORT_TYPES } from '../../data/criteriaConfig';
-import { DatabaseState, ReportTypeCode, UserAccount } from '../../types/schema';
+import {
+  BaoCaoRecord,
+  DatabaseState,
+  ReportTypeCode,
+  UserAccount,
+  WorkflowStatus,
+} from '../../types/schema';
 import {
   buildStructuredReport,
   formatReportSectionsToText,
+  ReportOperationalMetric,
   ReportUnitComparisonRow,
   StructuredReportData,
 } from '../../services/reportService';
@@ -43,14 +57,29 @@ interface ReportsViewProps {
     coThieu: boolean,
     source: 'USER' | 'AI_ASSISTED',
     options?: {
+      existingReportId?: string;
+      status?: WorkflowStatus;
       phamVi?: 'LIEN_DOI' | 'XA_PHUONG' | 'THANH_PHO';
       donViId?: string;
       lienDoiId?: string;
       ghiChuThieuDuLieu?: string;
     }
-  ) => void;
+  ) => string | void;
+  onTransitionReportStatus?: (baoCaoId: string, nextStatus: WorkflowStatus) => void;
+  onDeleteReport?: (baoCaoId: string) => void;
   onNotify: (type: 'success' | 'error' | 'info', message: string) => void;
   initialType?: ReportTypeCode;
+}
+
+interface ParsedSavedSnapshot {
+  phamVi?: 'LIEN_DOI' | 'XA_PHUONG' | 'THANH_PHO';
+  scopeLabel?: string;
+  mode?: string;
+  finalScore100?: number;
+  totalAchievedPoints?: number;
+  totalApplicableMaxPoints?: number;
+  metrics?: ReportOperationalMetric[];
+  childComparisonCount?: number;
 }
 
 const SCOPE_LABELS: Record<'THANH_PHO' | 'XA_PHUONG' | 'LIEN_DOI', string> = {
@@ -731,6 +760,8 @@ export function ReportsView({
   user,
   readOnly = false,
   onSaveReport,
+  onTransitionReportStatus,
+  onDeleteReport,
   onNotify,
   initialType,
 }: ReportsViewProps) {
@@ -785,6 +816,14 @@ export function ReportsView({
     () => new Map(activeLienDois.map((l) => [l.lienDoiId, l.tenLienDoi])),
     [activeLienDois]
   );
+  const ldDonViById = useMemo(
+    () => new Map(db.LIEN_DOI.map((l) => [l.lienDoiId, l.donViId])),
+    [db.LIEN_DOI]
+  );
+  const reportTypeLabelByCode = useMemo(
+    () => new Map(REPORT_TYPES.map((r) => [r.code, r.label])),
+    []
+  );
 
   // Group Liên đội by ward so picking 1 out of 239 schools is organized and effortless
   const groupedLienDois = useMemo(() => {
@@ -805,9 +844,17 @@ export function ReportsView({
   const [customNarrative, setCustomNarrative] = useState<string>('');
   const [source, setSource] = useState<'USER' | 'AI_ASSISTED'>('USER');
   const [exportingDocx, setExportingDocx] = useState(false);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
   const [missingModalOpen, setMissingModalOpen] = useState(false);
   const [missingSearch, setMissingSearch] = useState('');
   const [printFullUnitAppendix, setPrintFullUnitAppendix] = useState(false);
+
+  // Quản lý Báo cáo đã lưu (Sửa tiếp / Xem bản chụp / Lọc phạm vi / Xóa nháp)
+  const [editingReportId, setEditingReportId] = useState<string | null>(null);
+  const [viewingSavedReport, setViewingSavedReport] = useState<BaoCaoRecord | null>(null);
+  const [deleteConfirmReport, setDeleteConfirmReport] = useState<BaoCaoRecord | null>(null);
+  const [savedScopeFilter, setSavedScopeFilter] = useState<'ALL' | 'THANH_PHO' | 'XA_PHUONG' | 'LIEN_DOI'>('ALL');
+  const [savedSearch, setSavedSearch] = useState('');
 
   // Sync defaults if the user role switcher changes
   useEffect(() => {
@@ -871,12 +918,15 @@ export function ReportsView({
     );
   }
 
-  function handleExportXlsx() {
+  async function handleExportXlsx() {
+    setExportingXlsx(true);
     try {
-      exportStructuredReportToXlsx(report, customNarrative);
+      await exportStructuredReportToXlsx(report, customNarrative);
       onNotify('success', 'Đã xuất báo cáo Excel nhiều trang tính (.xlsx).');
     } catch (e) {
       onNotify('error', `Không thể xuất Excel (.xlsx): ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setExportingXlsx(false);
     }
   }
 
@@ -946,10 +996,12 @@ export function ReportsView({
       .catch(() => onNotify('error', 'Không thể sao chép tự động trên trình duyệt này.'));
   }
 
-  function handleSaveCurrentReport() {
+  function handleSaveCurrentReport(mode: 'UPDATE_OR_CREATE' | 'FORCE_NEW' | 'SUBMIT' = 'UPDATE_OR_CREATE') {
     const missingNote = buildCompactMissingSummary(report);
+    const targetExistingId = mode === 'FORCE_NEW' ? undefined : editingReportId || undefined;
+    const targetStatus: WorkflowStatus | undefined = mode === 'SUBMIT' ? 'SUBMITTED' : undefined;
 
-    onSaveReport(
+    const savedId = onSaveReport(
       reportType,
       report.title,
       JSON.stringify({
@@ -967,19 +1019,208 @@ export function ReportsView({
       report.coThieuDuLieu,
       source,
       {
+        existingReportId: targetExistingId,
+        status: targetStatus,
         phamVi: report.phamVi,
         donViId: report.donViId,
         lienDoiId: report.lienDoiId,
         ghiChuThieuDuLieu: missingNote || undefined,
       }
     );
-    onNotify('success', `Đã lưu báo cáo "${report.title}" vào bảng BAO_CAO.`);
+
+    if (typeof savedId === 'string' && savedId) {
+      if (mode === 'SUBMIT') {
+        setEditingReportId(null);
+        onNotify('success', `Đã lưu và gửi báo cáo "${report.title}" (${savedId}) lên cấp trên.`);
+      } else if (targetExistingId) {
+        onNotify('success', `Đã cập nhật bản lưu ${savedId} — xem tại mục "Báo cáo đã lưu" bên dưới.`);
+      } else {
+        setEditingReportId(savedId);
+        onNotify('success', `Đã lưu báo cáo "${report.title}" (${savedId}) — bấm "Đã lưu" để xem hoặc quản lý.`);
+      }
+    }
   }
 
-  const yearReports = useMemo(
-    () => db.BAO_CAO.filter((bc) => matchesRecordSchoolYear(bc.schoolYear, db.schoolYear)),
-    [db.BAO_CAO, db.schoolYear]
-  );
+  function isSelfAuthor(bc: BaoCaoRecord): boolean {
+    const creator = (bc.createdBy || '').trim().toLowerCase();
+    if (!creator) return false;
+    return (
+      creator === (user.email || '').trim().toLowerCase() ||
+      creator === (user.username || '').trim().toLowerCase() ||
+      creator === user.userId.toLowerCase()
+    );
+  }
+
+  function canEditSavedReport(bc: BaoCaoRecord): boolean {
+    if (readOnly) return false;
+    const isAdminUser = user.roles.some((r) => r === 'SUPER_ADMIN' || r === 'CITY_ADMIN');
+    if (bc.status === 'APPROVED' || bc.status === 'LOCKED') return isAdminUser;
+    if (isAdminUser) return true;
+    if (isSelfAuthor(bc)) return true;
+    if (isDistrictOnly && bc.phamVi === 'XA_PHUONG' && bc.donViId && user.donViIds.includes(bc.donViId)) {
+      return true;
+    }
+    if (bc.phamVi === 'LIEN_DOI' && bc.lienDoiId && user.lienDoiIds.includes(bc.lienDoiId)) {
+      return true;
+    }
+    return false;
+  }
+
+  function canReviewSavedReport(bc: BaoCaoRecord): boolean {
+    if (readOnly) return false;
+    const isAdminUser = user.roles.some((r) => r === 'SUPER_ADMIN' || r === 'CITY_ADMIN');
+    if (isAdminUser) return bc.status !== 'LOCKED';
+    if (isDistrictOnly && bc.phamVi === 'LIEN_DOI') {
+      const parentDv = bc.donViId || (bc.lienDoiId ? ldDonViById.get(bc.lienDoiId) : '') || '';
+      return Boolean(parentDv && user.donViIds.includes(parentDv) && bc.status !== 'LOCKED');
+    }
+    return false;
+  }
+
+  // Cô lập chặt chẽ danh sách Báo cáo đã lưu theo đúng phạm vi RBAC của người đang đăng nhập
+  const yearReports = useMemo(() => {
+    return db.BAO_CAO.filter((bc) => {
+      if (bc.recordStatus === 'ARCHIVED') return false;
+      if (!matchesRecordSchoolYear(bc.schoolYear, db.schoolYear)) return false;
+
+      if (isCityWide) {
+        // Cấp TP thấy toàn bộ báo cáo cấp TP + các báo cáo cơ sở đã gửi/duyệt (ẩn bản nháp riêng của trường khác)
+        if (bc.phamVi === 'THANH_PHO') return true;
+        return bc.status !== 'DRAFT' || isSelfAuthor(bc);
+      }
+
+      const resolvedDvId = bc.donViId || (bc.lienDoiId ? ldDonViById.get(bc.lienDoiId) : '') || '';
+
+      if (isDistrictOnly) {
+        // Cấp Xã/Phường thấy báo cáo của Xã/Phường mình + báo cáo Liên đội trực thuộc đã gửi lên + báo cáo TP đã công bố
+        if (isSelfAuthor(bc)) return true;
+        if (bc.phamVi === 'XA_PHUONG' && resolvedDvId && user.donViIds.includes(resolvedDvId)) {
+          return true;
+        }
+        if (
+          bc.phamVi === 'LIEN_DOI' &&
+          resolvedDvId &&
+          user.donViIds.includes(resolvedDvId) &&
+          bc.status !== 'DRAFT'
+        ) {
+          return true;
+        }
+        if (bc.phamVi === 'THANH_PHO' && (bc.status === 'APPROVED' || bc.status === 'LOCKED')) {
+          return true;
+        }
+        return false;
+      }
+
+      // Tài khoản Liên đội: CHỈ thấy báo cáo của chính Liên đội mình
+      if (isSelfAuthor(bc)) return true;
+      return Boolean(bc.phamVi === 'LIEN_DOI' && bc.lienDoiId && user.lienDoiIds.includes(bc.lienDoiId));
+    }).sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db.BAO_CAO, db.schoolYear, isCityWide, isDistrictOnly, ldDonViById, user]);
+
+  const filteredSavedReports = useMemo(() => {
+    const q = savedSearch.trim().toLowerCase();
+    return yearReports.filter((bc) => {
+      if (savedScopeFilter !== 'ALL' && bc.phamVi !== savedScopeFilter) return false;
+      if (!q) return true;
+      const scopeName =
+        bc.phamVi === 'THANH_PHO'
+          ? 'toàn thành phố'
+          : bc.phamVi === 'XA_PHUONG'
+          ? (wardNameById.get(bc.donViId || '') || '').toLowerCase()
+          : (ldNameById.get(bc.lienDoiId || '') || '').toLowerCase();
+      return (
+        bc.tieuDe.toLowerCase().includes(q) ||
+        bc.baoCaoId.toLowerCase().includes(q) ||
+        bc.loaiBaoCao.toLowerCase().includes(q) ||
+        scopeName.includes(q)
+      );
+    });
+  }, [yearReports, savedScopeFilter, savedSearch, wardNameById, ldNameById]);
+
+  function parseSavedSnapshot(bc: BaoCaoRecord): ParsedSavedSnapshot {
+    try {
+      return (JSON.parse(bc.phanASoLieuJson || '{}') as ParsedSavedSnapshot) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function handleLoadSavedReportToEditor(bc: BaoCaoRecord) {
+    if (allowedScopes.includes(bc.phamVi)) {
+      setPhamVi(bc.phamVi);
+    }
+    if (bc.donViId && availableWards.some((w) => w.donViId === bc.donViId)) {
+      setDonViId(bc.donViId);
+    }
+    if (bc.lienDoiId && availableLienDois.some((l) => l.lienDoiId === bc.lienDoiId)) {
+      setLienDoiId(bc.lienDoiId);
+    }
+    setReportType(bc.loaiBaoCao);
+    setCustomNarrative(bc.phanBThuyetMinh || '');
+    setSource(bc.nguonDuThao || 'USER');
+    setEditingReportId(canEditSavedReport(bc) ? bc.baoCaoId : null);
+    setViewingSavedReport(null);
+    scrollToSection('sec-opening');
+    onNotify(
+      'info',
+      canEditSavedReport(bc)
+        ? `Đã nạp báo cáo ${bc.baoCaoId} vào khung soạn thảo — bạn có thể chỉnh sửa rồi bấm "Cập nhật bản lưu".`
+        : `Đang xem nội dung báo cáo ${bc.baoCaoId} (chế độ chỉ xem).`
+    );
+  }
+
+  async function handleExportFromSavedReport(bc: BaoCaoRecord, format: 'DOCX' | 'XLSX') {
+    try {
+      const snap = parseSavedSnapshot(bc);
+      const baseBuilt = buildStructuredReport(db, {
+        reportType: bc.loaiBaoCao,
+        phamVi: bc.phamVi,
+        donViId: bc.phamVi === 'XA_PHUONG' ? bc.donViId : undefined,
+        lienDoiId: bc.phamVi === 'LIEN_DOI' ? bc.lienDoiId : undefined,
+        schoolYear: bc.schoolYear || db.schoolYear,
+        generatedBy: bc.createdBy || user.email,
+      });
+      const snapshotMerged: StructuredReportData = {
+        ...baseBuilt,
+        title: bc.tieuDe || baseBuilt.title,
+        generatedAt: bc.updatedAt || bc.createdAt || baseBuilt.generatedAt,
+        metrics: Array.isArray(snap.metrics) && snap.metrics.length > 0 ? snap.metrics : baseBuilt.metrics,
+        score:
+          typeof snap.finalScore100 === 'number'
+            ? {
+                ...baseBuilt.score,
+                finalScore100: snap.finalScore100,
+                totalAchievedPoints:
+                  typeof snap.totalAchievedPoints === 'number'
+                    ? snap.totalAchievedPoints
+                    : baseBuilt.score.totalAchievedPoints,
+                totalApplicableMaxPoints:
+                  typeof snap.totalApplicableMaxPoints === 'number'
+                    ? snap.totalApplicableMaxPoints
+                    : baseBuilt.score.totalApplicableMaxPoints,
+              }
+            : baseBuilt.score,
+      };
+      if (format === 'XLSX') {
+        setExportingXlsx(true);
+        await exportStructuredReportToXlsx(snapshotMerged, bc.phanBThuyetMinh);
+        onNotify('success', `Đã xuất tệp Excel (.xlsx) từ bản lưu ${bc.baoCaoId}.`);
+      } else {
+        setExportingDocx(true);
+        await exportStructuredReportToDocx(snapshotMerged, bc.phanBThuyetMinh);
+        onNotify('success', `Đã xuất tệp Word (.docx) từ bản lưu ${bc.baoCaoId}.`);
+      }
+    } catch (err) {
+      onNotify(
+        'error',
+        `Không thể xuất tệp từ bản lưu ${bc.baoCaoId}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    } finally {
+      setExportingXlsx(false);
+      setExportingDocx(false);
+    }
+  }
 
   const outlineItems = useMemo(() => {
     const items = [
@@ -1019,10 +1260,19 @@ export function ReportsView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExportXlsx}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer"
+            onClick={() => scrollToSection('sec-saved')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#123B64] bg-[#EAF3FC] border border-[#C8DDF3] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
+            title="Nhảy tới danh sách quản lý các báo cáo đã lưu"
           >
-            <FileSpreadsheet className="w-4 h-4 text-[#24966B]" /> Excel (.xlsx)
+            <FolderCheck className="w-4 h-4 text-[#1976D2]" /> Đã lưu ({yearReports.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportXlsx()}
+            disabled={exportingXlsx}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#24966B]" /> {exportingXlsx ? 'Đang tạo…' : 'Excel (.xlsx)'}
           </button>
           <button
             type="button"
@@ -1049,16 +1299,56 @@ export function ReportsView({
             <Printer className="w-4 h-4" /> In / PDF
           </button>
           {!readOnly && (
-            <button
-              type="button"
-              onClick={handleSaveCurrentReport}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
-            >
-              <Save className="w-4 h-4" /> Lưu báo cáo
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => handleSaveCurrentReport('UPDATE_OR_CREATE')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+              >
+                <Save className="w-4 h-4" /> {editingReportId ? `Cập nhật (${editingReportId})` : 'Lưu nháp'}
+              </button>
+              {report.phamVi !== 'THANH_PHO' && (
+                <button
+                  type="button"
+                  onClick={() => handleSaveCurrentReport('SUBMIT')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer"
+                  title="Lưu và gửi chính thức báo cáo này lên Hội đồng Đội cấp trên"
+                >
+                  <Send className="w-3.5 h-3.5" /> Lưu &amp; Gửi cấp trên
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
+
+      {editingReportId && !readOnly && (
+        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#123B64] no-print">
+          <div className="flex items-center gap-2">
+            <Pencil className="w-3.5 h-3.5 text-[#1976D2] shrink-0" />
+            <span>
+              Đang chỉnh sửa bản báo cáo đã lưu <strong className="font-mono">{editingReportId}</strong>. Bấm{' '}
+              <strong>Cập nhật ({editingReportId})</strong> để ghi đè thay vì tạo dòng mới.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleSaveCurrentReport('FORCE_NEW')}
+              className="px-2.5 py-1 bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-md font-medium cursor-pointer"
+            >
+              Lưu thành bản mới
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingReportId(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[#52667A] hover:text-[#123B64] cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" /> Thoát sửa
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Report Scope & Period Filters */}
       <div className="bg-white border border-[#DCE5F0] rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3 no-print">
@@ -1519,20 +1809,63 @@ export function ReportsView({
             </footer>
           </article>
 
-          {/* Saved Reports List */}
+          {/* Saved Reports Manager (RBAC-isolated + View Snapshot / Edit / Export / Approve / Delete) */}
           <div id="sec-saved" className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden scroll-mt-6 no-print">
-            <div className="px-5 py-3.5 border-b border-[#DCE5F0] flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[#123B64]">
-                Báo cáo đã lưu năm học {db.schoolYear} ({yearReports.length})
-              </span>
+            <div className="px-5 py-3.5 border-b border-[#DCE5F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8FAFD]">
+              <div>
+                <div className="text-sm font-bold text-[#123B64] flex items-center gap-2">
+                  <FolderCheck className="w-4 h-4 text-[#1976D2]" />
+                  <span>Quản lý Báo cáo đã lưu — Năm học {db.schoolYear} ({yearReports.length})</span>
+                </div>
+                <p className="text-[11px] text-[#52667A] mt-0.5">
+                  {isCityWide
+                    ? 'Hiển thị báo cáo cấp Thành phố và các báo cáo đã gửi duyệt từ Xã/Phường, Liên đội.'
+                    : isDistrictOnly
+                    ? 'Hiển thị báo cáo của Xã/Phường bạn, các Liên đội trực thuộc đã gửi lên và báo cáo TP đã công bố.'
+                    : 'Chỉ hiển thị và lưu trữ riêng các báo cáo thuộc Liên đội của bạn.'}
+                </p>
+              </div>
+
+              {yearReports.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#647B92] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={savedSearch}
+                      onChange={(e) => setSavedSearch(e.target.value)}
+                      placeholder="Tìm tiêu đề, mã BC-..."
+                      className="pl-8 pr-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#1976D2] w-44"
+                    />
+                  </div>
+                  {(isCityWide || isDistrictOnly) && (
+                    <select
+                      value={savedScopeFilter}
+                      onChange={(e) =>
+                        setSavedScopeFilter(e.target.value as 'ALL' | 'THANH_PHO' | 'XA_PHUONG' | 'LIEN_DOI')
+                      }
+                      aria-label="Lọc cấp báo cáo đã lưu"
+                      className="px-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                    >
+                      <option value="ALL">Tất cả cấp ({yearReports.length})</option>
+                      {isCityWide && <option value="THANH_PHO">Cấp Thành phố</option>}
+                      <option value="XA_PHUONG">Cấp Xã / Phường</option>
+                      <option value="LIEN_DOI">Cấp Liên đội</option>
+                    </select>
+                  )}
+                </div>
+              )}
             </div>
-            {yearReports.length === 0 ? (
-              <div className="px-5 py-6 text-xs text-[#647B92] text-center">
-                Chưa có báo cáo nào được lưu trong năm học {db.schoolYear}.
+
+            {filteredSavedReports.length === 0 ? (
+              <div className="px-5 py-8 text-xs text-[#647B92] text-center">
+                {yearReports.length === 0
+                  ? `Chưa có báo cáo nào được lưu trong phạm vi đơn vị của bạn (Năm học ${db.schoolYear}). Hãy nhấn "Lưu nháp" hoặc "Lưu & Gửi cấp trên" ở góc phải phía trên.`
+                  : 'Không tìm thấy báo cáo đã lưu nào khớp với từ khóa hoặc bộ lọc.'}
               </div>
             ) : (
               <div className="divide-y divide-[#EAF0F7]">
-                {yearReports.map((bc) => {
+                {filteredSavedReports.map((bc) => {
                   const scopeName =
                     bc.phamVi === 'THANH_PHO'
                       ? 'Toàn thành phố'
@@ -1540,30 +1873,171 @@ export function ReportsView({
                       ? wardNameById.get(bc.donViId || '') || bc.donViId || 'Xã/phường'
                       : ldNameById.get(bc.lienDoiId || '') || bc.lienDoiId || 'Liên đội';
                   const shortMissing = summarizeMissingNote(bc.ghiChuThieuDuLieu);
+                  const snap = parseSavedSnapshot(bc);
+                  const editable = canEditSavedReport(bc);
+                  const reviewable = canReviewSavedReport(bc);
+                  const isCurrentlyEditing = editingReportId === bc.baoCaoId;
+                  const savedTime = bc.updatedAt || bc.createdAt;
+                  const formattedTime = savedTime
+                    ? new Date(savedTime).toLocaleString('vi-VN', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '';
+
                   return (
                     <div
                       key={bc.baoCaoId}
-                      className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm hover:bg-[#F8FAFD]"
+                      className={`px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-sm transition-colors ${
+                        isCurrentlyEditing ? 'bg-[#EAF3FC]/70' : 'hover:bg-[#F8FAFD]'
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium text-[#12263A] truncate">{bc.tieuDe}</div>
-                        <div className="text-xs text-[#647B92] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="font-mono">{bc.baoCaoId}</span>
-                          <span>· {bc.loaiBaoCao}</span>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#12263A] truncate">{bc.tieuDe}</span>
+                          <WorkflowStatusText status={bc.status} />
+                          {typeof snap.finalScore100 === 'number' && (
+                            <span className="px-2 py-0.5 text-[11px] font-mono font-bold bg-[#EAF3FC] text-[#123B64] rounded">
+                              {snap.finalScore100.toFixed(1)}/100 đ
+                            </span>
+                          )}
+                          {isCurrentlyEditing && (
+                            <span className="px-2 py-0.5 text-[10px] font-semibold bg-[#1976D2] text-white rounded">
+                              Đang mở sửa
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="text-xs text-[#647B92] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-mono text-[#123B64]">{bc.baoCaoId}</span>
+                          <span>· {reportTypeLabelByCode.get(bc.loaiBaoCao) || bc.loaiBaoCao}</span>
                           <span>
-                            · {SCOPE_LABELS[bc.phamVi]}: {scopeName}
+                            · {SCOPE_LABELS[bc.phamVi]}: <strong className="font-medium text-[#334E68]">{scopeName}</strong>
                           </span>
+                          {formattedTime && <span>· Lưu lúc {formattedTime}</span>}
+                          {bc.version > 1 && <span className="font-mono">· v{bc.version}</span>}
                           {bc.coThieuDuLieu && (
                             <span
                               className="text-[#B45309] font-medium"
                               title={bc.ghiChuThieuDuLieu || 'Còn mục thiếu dữ liệu'}
                             >
-                              · Thiếu dữ liệu{shortMissing ? ` (${shortMissing})` : ''}
+                              · Thiếu DL{shortMissing ? ` (${shortMissing})` : ''}
                             </span>
                           )}
                         </div>
                       </div>
-                      <WorkflowStatusText status={bc.status} />
+
+                      {/* Thanh công cụ quản lý trực tiếp từng bản báo cáo đã lưu */}
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setViewingSavedReport(bc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer"
+                          title="Xem lại nguyên vẹn bản chụp số liệu & nội dung thuyết minh tại thời điểm lưu"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-[#1976D2]" /> Xem
+                        </button>
+
+                        {editable && (
+                          <button
+                            type="button"
+                            onClick={() => handleLoadSavedReportToEditor(bc)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer"
+                            title="Nạp lại báo cáo này lên khung soạn thảo phía trên để chỉnh sửa và cập nhật"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-[#123B64]" /> Sửa
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={exportingDocx}
+                          onClick={() => void handleExportFromSavedReport(bc, 'DOCX')}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer disabled:opacity-50"
+                          title="Tải tệp Word (.docx) từ đúng bản báo cáo đã lưu này"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#1976D2]" /> .docx
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={exportingXlsx}
+                          onClick={() => void handleExportFromSavedReport(bc, 'XLSX')}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer disabled:opacity-50"
+                          title="Tải tệp Excel (.xlsx) từ đúng bản báo cáo đã lưu này"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5 text-[#24966B]" /> .xlsx
+                        </button>
+
+                        {onTransitionReportStatus &&
+                          editable &&
+                          bc.phamVi !== 'THANH_PHO' &&
+                          (bc.status === 'DRAFT' || bc.status === 'NEED_REVISION') && (
+                            <button
+                              type="button"
+                              onClick={() => onTransitionReportStatus(bc.baoCaoId, 'SUBMITTED')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-md cursor-pointer"
+                              title="Gửi chính thức báo cáo này lên Hội đồng Đội cấp trên"
+                            >
+                              <Send className="w-3.5 h-3.5" /> Gửi
+                            </button>
+                          )}
+
+                        {onTransitionReportStatus &&
+                          reviewable &&
+                          (bc.status === 'SUBMITTED' || bc.status === 'UNDER_REVIEW') && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onTransitionReportStatus(bc.baoCaoId, 'APPROVED')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#24966B] hover:bg-[#1E7E5A] rounded-md cursor-pointer"
+                                title="Xác nhận phê duyệt báo cáo này"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onTransitionReportStatus(bc.baoCaoId, 'NEED_REVISION')}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FCD34D] rounded-md cursor-pointer"
+                                title="Trả về yêu cầu đơn vị bổ sung / chỉnh sửa"
+                              >
+                                Yêu cầu sửa
+                              </button>
+                            </>
+                          )}
+
+                        {onTransitionReportStatus &&
+                          user.roles.some((r) => r === 'SUPER_ADMIN' || r === 'CITY_ADMIN') &&
+                          !readOnly &&
+                          bc.status === 'APPROVED' && (
+                            <button
+                              type="button"
+                              onClick={() => onTransitionReportStatus(bc.baoCaoId, 'LOCKED')}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] border border-[#C8DDF3] rounded-md cursor-pointer"
+                              title="Chốt khóa báo cáo chính thức"
+                            >
+                              <Lock className="w-3.5 h-3.5" /> Khóa
+                            </button>
+                          )}
+
+                        {onDeleteReport &&
+                          !readOnly &&
+                          (user.roles.some((r) => r === 'SUPER_ADMIN' || r === 'CITY_ADMIN') ||
+                            (editable && (bc.status === 'DRAFT' || bc.status === 'NEED_REVISION'))) && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirmReport(bc)}
+                              className="inline-flex items-center p-1.5 text-xs text-[#C93B3B] bg-white hover:bg-[#FEF2F2] border border-[#DCE5F0] rounded-md cursor-pointer"
+                              title="Xóa bản báo cáo nháp này"
+                              aria-label={`Xóa báo cáo ${bc.baoCaoId}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                      </div>
                     </div>
                   );
                 })}
@@ -1752,6 +2226,185 @@ export function ReportsView({
             </div>
           )}
         </div>
+      </Modal>
+
+      {/* Modal: Xem lại nguyên vẹn Bản chụp Báo cáo đã lưu (Snapshot Viewer) */}
+      <Modal
+        open={Boolean(viewingSavedReport)}
+        title={viewingSavedReport ? viewingSavedReport.tieuDe : 'Chi tiết báo cáo đã lưu'}
+        subtitle={
+          viewingSavedReport
+            ? `Mã: ${viewingSavedReport.baoCaoId} · Năm học ${viewingSavedReport.schoolYear} · Phiên bản v${viewingSavedReport.version || 1}`
+            : ''
+        }
+        onClose={() => setViewingSavedReport(null)}
+        maxWidth="max-w-3xl"
+      >
+        {viewingSavedReport && (() => {
+          const snap = parseSavedSnapshot(viewingSavedReport);
+          const scopeLabel =
+            viewingSavedReport.phamVi === 'THANH_PHO'
+              ? 'Toàn thành phố'
+              : viewingSavedReport.phamVi === 'XA_PHUONG'
+              ? wardNameById.get(viewingSavedReport.donViId || '') || viewingSavedReport.donViId || 'Xã/Phường'
+              : ldNameById.get(viewingSavedReport.lienDoiId || '') || viewingSavedReport.lienDoiId || 'Liên đội';
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
+                  <div className="text-[11px] text-[#52667A]">Điểm tại thời điểm lưu</div>
+                  <div className="text-base font-bold font-mono text-[#1976D2] mt-0.5">
+                    {typeof snap.finalScore100 === 'number' ? `${snap.finalScore100.toFixed(1)} / 100` : '—'}
+                  </div>
+                  {typeof snap.totalAchievedPoints === 'number' && (
+                    <div className="text-[11px] text-[#647B92] font-mono">
+                      Đạt {snap.totalAchievedPoints.toFixed(2)} / {snap.totalApplicableMaxPoints ?? 100} đ áp dụng
+                    </div>
+                  )}
+                </div>
+                <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
+                  <div className="text-[11px] text-[#52667A]">Phạm vi &amp; Trạng thái</div>
+                  <div className="font-semibold text-[#123B64] mt-0.5 truncate">{scopeLabel}</div>
+                  <div className="mt-1">
+                    <WorkflowStatusText status={viewingSavedReport.status} />
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
+                  <div className="text-[11px] text-[#52667A]">Người lưu &amp; Thời gian</div>
+                  <div className="font-medium text-[#12263A] mt-0.5 truncate">
+                    {viewingSavedReport.updatedBy || viewingSavedReport.createdBy}
+                  </div>
+                  <div className="text-[11px] text-[#647B92] mt-0.5">
+                    {new Date(viewingSavedReport.updatedAt || viewingSavedReport.createdAt).toLocaleString('vi-VN')}
+                  </div>
+                </div>
+              </div>
+
+              {Array.isArray(snap.metrics) && snap.metrics.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-[#123B64]">Bảng số liệu chụp tại thời điểm lưu</div>
+                  <div className="max-h-56 overflow-y-auto border border-[#DCE5F0] rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead className="bg-[#F5F8FC] text-[#334E68] font-semibold sticky top-0">
+                        <tr>
+                          <th className="px-2.5 py-2 text-left">Mã</th>
+                          <th className="px-2.5 py-2 text-left">Chỉ tiêu</th>
+                          <th className="px-2.5 py-2 text-right">Kết quả</th>
+                          <th className="px-2.5 py-2 text-right">Tỷ lệ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAF0F7]">
+                        {snap.metrics.map((m) => (
+                          <tr key={m.code}>
+                            <td className="px-2.5 py-1.5 font-mono font-semibold text-[#123B64]">{m.code}</td>
+                            <td className="px-2.5 py-1.5 text-[#12263A]">{m.label}</td>
+                            <td className="px-2.5 py-1.5 text-right font-mono">
+                              {m.value !== null && m.value !== undefined
+                                ? m.denominator !== null && m.denominator !== undefined
+                                  ? `${m.value.toLocaleString('vi-VN')}/${m.denominator.toLocaleString('vi-VN')}`
+                                  : m.value.toLocaleString('vi-VN')
+                                : 'Chưa cập nhật'}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-mono">
+                              {m.ratioPercent !== null && m.ratioPercent !== undefined ? `${m.ratioPercent}%` : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <div className="font-semibold text-[#123B64]">Nội dung thuyết minh đã lưu</div>
+                <div className="max-h-60 overflow-y-auto p-3.5 bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg whitespace-pre-line leading-relaxed text-[#12263A]">
+                  {viewingSavedReport.phanBThuyetMinh || '(Không có nội dung thuyết minh bổ sung)'}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#DCE5F0] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={exportingDocx}
+                    onClick={() => void handleExportFromSavedReport(viewingSavedReport, 'DOCX')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-lg cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#1976D2]" /> Tải Word (.docx)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingXlsx}
+                    onClick={() => void handleExportFromSavedReport(viewingSavedReport, 'XLSX')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-lg cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#24966B]" /> Tải Excel (.xlsx)
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  {canEditSavedReport(viewingSavedReport) && (
+                    <button
+                      type="button"
+                      onClick={() => handleLoadSavedReportToEditor(viewingSavedReport)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Nạp vào khung soạn thảo để sửa
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setViewingSavedReport(null)}
+                    className="px-3 py-1.5 border border-[#DCE5F0] rounded-lg cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Modal: Xác nhận xóa báo cáo nháp */}
+      <Modal
+        open={Boolean(deleteConfirmReport)}
+        title="Xác nhận xóa báo cáo đã lưu"
+        onClose={() => setDeleteConfirmReport(null)}
+        maxWidth="max-w-md"
+      >
+        {deleteConfirmReport && (
+          <div className="space-y-4 text-xs">
+            <p className="text-[#12263A] leading-relaxed">
+              Bạn có chắc chắn muốn xóa bản báo cáo{' '}
+              <strong className="font-mono text-[#123B64]">{deleteConfirmReport.baoCaoId}</strong> (
+              <strong>{deleteConfirmReport.tieuDe}</strong>) khỏi danh sách lưu trữ?
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0]">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmReport(null)}
+                className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const idToDelete = deleteConfirmReport.baoCaoId;
+                  if (editingReportId === idToDelete) {
+                    setEditingReportId(null);
+                  }
+                  setDeleteConfirmReport(null);
+                  onDeleteReport?.(idToDelete);
+                }}
+                className="px-4 py-2 font-semibold text-white bg-[#C93B3B] hover:bg-[#991B1B] rounded-lg cursor-pointer"
+              >
+                Xóa báo cáo
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

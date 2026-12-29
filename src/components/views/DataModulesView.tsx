@@ -394,12 +394,12 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {String(row.tenLienDoi)}
-              <div className="text-xs font-mono text-[#647B92]">{String(row.maLienDoi)} · {String(row.capHoc)}</div>
+              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.maLienDoi)} · {String(row.capHoc)}</div>
             </td>
-            <td className="px-4 py-3 text-[#52667A]">{dvName}</td>
-            <td className="px-4 py-3 text-[#52667A]">{String(row.giaoVienTPT)}</td>
+            <td className="px-4 py-3 text-[#475B70]">{dvName}</td>
+            <td className="px-4 py-3 text-[#475B70]">{String(row.giaoVienTPT)}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.tongSoThieuNhi).toLocaleString('vi-VN')}</td>
-            <td className="px-4 py-3 text-xs text-[#24966B] font-medium">{String(row.recordStatus)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#1B7A56] font-medium">{String(row.recordStatus)}</td>
           </>
         );
       case 'DON_VI':
@@ -407,12 +407,12 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {String(row.tenDonVi)}
-              <div className="text-xs font-mono text-[#647B92]">{String(row.donViId)} · {String(row.maDonVi)}</div>
+              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.donViId)} · {String(row.maDonVi)}</div>
             </td>
-            <td className="px-4 py-3 text-[#52667A]">{String(row.loaiDonVi)}</td>
+            <td className="px-4 py-3 text-[#475B70]">{String(row.loaiDonVi)}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{String(row.soLienDoiKeHoach)}</td>
-            <td className="px-4 py-3 text-xs text-[#52667A]">{row.sapNhapTuId ? `Từ ${String(row.sapNhapTuId)}` : '—'}</td>
-            <td className="px-4 py-3 text-xs font-medium text-[#123B64]">{String(row.recordStatus)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">{row.sapNhapTuId ? `Từ ${String(row.sapNhapTuId)}` : '—'}</td>
+            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">{String(row.recordStatus)}</td>
           </>
         );
       case 'TO_CHUC_DOI':
@@ -420,12 +420,12 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {ldName}
-              <div className="text-xs font-mono text-[#647B92]">{String(row.toChucId)} · {String(row.kyBaoCao)}</div>
+              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.toChucId)} · {String(row.kyBaoCao)}</div>
             </td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.soDoiVien).toLocaleString('vi-VN')}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.soNhiDong).toLocaleString('vi-VN')}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{String(row.soChiDoiManh)}/{String(row.soChiDoi)}</td>
-            <td className="px-4 py-3 text-xs">{row.gvtptDatChuanTrinhDo ? 'Đạt chuẩn' : 'Chưa đạt'}</td>
+            <td className="px-4 py-3 text-[13px]">{row.gvtptDatChuanTrinhDo ? 'Đạt chuẩn' : 'Chưa đạt'}</td>
           </>
         );
       case 'HOAT_DONG':
@@ -433,11 +433,11 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A] max-w-xs">
               <div className="truncate">{String(row.tenHoatDong)}</div>
-              <div className="text-xs text-[#647B92]">{ldName} · {String(row.ngayBatDau)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">{ldName} · {String(row.ngayBatDau)}</div>
             </td>
-            <td className="px-4 py-3 text-xs text-[#52667A]">{String(row.nhomHoatDong)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">{String(row.nhomHoatDong)}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.soLuotThamGia).toLocaleString('vi-VN')}</td>
-            <td className="px-4 py-3 text-xs">{row.coMinhChung ? 'Có minh chứng' : 'Thiếu minh chứng'}</td>
+            <td className="px-4 py-3 text-[13px]">{row.coMinhChung ? 'Có minh chứng' : 'Thiếu minh chứng'}</td>
           </>
         );
       case 'THAM_GIA':
@@ -458,23 +458,23 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {String(row.tenSanChoi)}
-              <div className="text-xs font-mono text-[#647B92]">{String(row.maSanChoi)}</div>
+              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.maSanChoi)}</div>
             </td>
-            <td className="px-4 py-3 text-[#52667A]">{String(row.donViToChuc)}</td>
-            <td className="px-4 py-3 text-xs text-[#52667A]">{String(row.tuNgay)} → {String(row.denNgay)}</td>
-            <td className="px-4 py-3 text-xs font-medium text-[#123B64]">Không lọc trùng chéo SC</td>
+            <td className="px-4 py-3 text-[#475B70]">{String(row.donViToChuc)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">{String(row.tuNgay)} → {String(row.denNgay)}</td>
+            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">Không lọc trùng chéo SC</td>
           </>
         );
       case 'THAM_GIA_SAN_CHOI':
         return (
           <>
-            <td className="px-4 py-3 font-mono text-xs font-semibold text-[#123B64]">
+            <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[#123B64]">
               {String(row.maHocSinhAnDanh)}
               {row.laHocSinhChuyenTruong ? <span className="ml-1.5 text-[#B45309]">(chuyển trường)</span> : null}
             </td>
-            <td className="px-4 py-3 text-xs text-[#12263A]">{String(row.sanChoiId)} · {String(row.vongThi)}</td>
-            <td className="px-4 py-3 text-xs text-[#52667A]">{ldName}</td>
-            <td className="px-4 py-3 text-xs font-mono text-[#52667A]">{String(row.ngayThamGia)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#12263A]">{String(row.sanChoiId)} · {String(row.vongThi)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">{ldName}</td>
+            <td className="px-4 py-3 text-[13px] font-mono text-[#475B70]">{String(row.ngayThamGia)}</td>
           </>
         );
       case 'REN_LUYEN':
@@ -501,7 +501,7 @@ export function DataModulesView({
             <td className="px-4 py-3 font-medium text-[#12263A]">{ldName}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{String(row.soDienDanTreEm)}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{String(row.soKienNghiDaGiaiQuyet)}/{String(row.soKienNghiTiepNhan)}</td>
-            <td className="px-4 py-3 text-xs">{row.coHoiDongTreEmHoacCLBQuyenTE ? 'Có CLB/HĐTE' : 'Chưa có'}</td>
+            <td className="px-4 py-3 text-[13px]">{row.coHoiDongTreEmHoacCLBQuyenTE ? 'Có CLB/HĐTE' : 'Chưa có'}</td>
           </>
         );
       case 'BAO_VE_TRE_EM':
@@ -511,7 +511,7 @@ export function DataModulesView({
             <td className="px-4 py-3 text-right font-mono tabular-nums">
               {Number(row.soChuyenDePhongChongXamHai) + Number(row.soChuyenDeAnToanMang) + Number(row.soChuyenDePhongChongDuoiNuoc)}
             </td>
-            <td className="px-4 py-3 text-xs">{row.coKenhTiepNhanAnToan ? 'Có kênh an toàn' : 'Chưa có'}</td>
+            <td className="px-4 py-3 text-[13px]">{row.coKenhTiepNhanAnToan ? 'Có kênh an toàn' : 'Chưa có'}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{String(row.soVuViecDaChuyenXuLyDungHan)}/{String(row.soVuViecCanCanThiep)}</td>
           </>
         );
@@ -520,10 +520,10 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {ldName}
-              <div className="text-xs text-[#647B92]">{String(row.ngayKiemTra)} · {String(row.loaiKiemTra)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">{String(row.ngayKiemTra)} · {String(row.loaiKiemTra)}</div>
             </td>
-            <td className="px-4 py-3 text-xs text-[#52667A] max-w-xs truncate">{String(row.noiDungKiemTra)}</td>
-            <td className="px-4 py-3 text-xs">{row.daKhacPhuc ? 'Đã khắc phục' : 'Đang theo dõi'}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70] max-w-xs truncate">{String(row.noiDungKiemTra)}</td>
+            <td className="px-4 py-3 text-[13px]">{row.daKhacPhuc ? 'Đã khắc phục' : 'Đang theo dõi'}</td>
           </>
         );
       case 'DOI_MOI':
@@ -531,11 +531,11 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A] max-w-xs">
               <div className="truncate">{String(row.tenMoHinh)}</div>
-              <div className="text-xs text-[#647B92]">{ldName}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">{ldName}</div>
             </td>
-            <td className="px-4 py-3 text-xs text-[#52667A]">{String(row.linhVuc)}</td>
-            <td className="px-4 py-3 text-xs">{row.khaNangNhanRong ? 'Nhân rộng được' : 'Cơ sở'}</td>
-            <td className="px-4 py-3 text-xs font-medium text-[#123B64]">{String(row.daDuocCongNhanCap)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">{String(row.linhVuc)}</td>
+            <td className="px-4 py-3 text-[13px]">{row.khaNangNhanRong ? 'Nhân rộng được' : 'Cơ sở'}</td>
+            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">{String(row.daDuocCongNhanCap)}</td>
           </>
         );
       default:
@@ -568,12 +568,12 @@ export function DataModulesView({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#123B64]">{meta.title}</h2>
-          <p className="text-xs text-[#52667A] mt-1 max-w-3xl">{meta.guide}</p>
+          <p className="text-sm text-[#475B70] mt-1 max-w-3xl">{meta.guide}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Xuất CSV
           </button>
@@ -583,7 +583,7 @@ export function DataModulesView({
               : writableLienDois.length > 0) && (
             <button
               onClick={openNewForm}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Thêm bản ghi mới
             </button>
@@ -593,7 +593,7 @@ export function DataModulesView({
 
       {/* Strict school-only data entry notice */}
       {!['DON_VI', 'SAN_CHOI_TW', 'LIEN_DOI'].includes(activeTableInfo.table) && writableLienDois.length === 0 && (
-        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex items-start gap-2.5 text-xs text-[#123B64]">
+        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex items-start gap-2.5 text-[13px] text-[#123B64]">
           <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#1976D2]" />
           <span>
             <strong>Chế độ chỉ xem / kiểm duyệt:</strong> Chỉ khi tài khoản Liên đội đăng nhập mới có quyền điền hoặc chỉnh sửa số liệu của đúng Liên đội mình.
@@ -603,7 +603,7 @@ export function DataModulesView({
 
       {/* Privacy Notice if applicable */}
       {meta.privacyNote && (
-        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-2.5 flex items-start gap-2.5 text-xs text-[#92400E]">
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-2.5 flex items-start gap-2.5 text-[13px] text-[#92400E]">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span><strong>Quy tắc bảo mật dữ liệu trẻ em:</strong> {meta.privacyNote}</span>
         </div>
@@ -613,18 +613,18 @@ export function DataModulesView({
       {moduleKey === 'san-choi' && (
         <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div>
-            <div className="text-xs text-[#52667A]">Tổng dòng ghi nhận</div>
+            <div className="text-[13px] text-[#475B70]">Tổng dòng ghi nhận</div>
             <div className="text-xl font-bold font-mono tabular-nums text-[#123B64]">{playgroundDedupStats.rawCount}</div>
           </div>
           <div>
-            <div className="text-xs text-[#52667A]">Đã loại trùng cùng sân chơi</div>
+            <div className="text-[13px] text-[#475B70]">Đã loại trùng cùng sân chơi</div>
             <div className="text-xl font-bold font-mono tabular-nums text-[#B45309]">{playgroundDedupStats.duplicatesRemovedWithinSamePlayground}</div>
           </div>
           <div>
-            <div className="text-xs text-[#52667A]">Tử số hợp lệ tiêu chí 2.2</div>
-            <div className="text-xl font-bold font-mono tabular-nums text-[#24966B]">{playgroundDedupStats.dedupedCount}</div>
+            <div className="text-[13px] text-[#475B70]">Tử số hợp lệ tiêu chí 2.2</div>
+            <div className="text-xl font-bold font-mono tabular-nums text-[#1B7A56]">{playgroundDedupStats.dedupedCount}</div>
           </div>
-          <div className="text-xs text-[#123B64] flex items-center gap-1.5">
+          <div className="text-[13px] text-[#123B64] flex items-center gap-1.5">
             <Info className="w-4 h-4 shrink-0 text-[#1976D2]" />
             <span>HS-A001 tham gia 2 vòng SC-01 tính 1 lượt; tham gia thêm SC-02 tính thành 2 lượt.</span>
           </div>
@@ -636,8 +636,8 @@ export function DataModulesView({
         <div className="inline-flex items-center gap-1 p-1 bg-[#EAF3FC] rounded-lg">
           <button
             onClick={() => setSubTab('primary')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              subTab === 'primary' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#52667A] hover:text-[#123B64]'
+            className={`px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              subTab === 'primary' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#475B70] hover:text-[#123B64]'
             }`}
           >
             {moduleKey === 'don-vi'
@@ -648,8 +648,8 @@ export function DataModulesView({
           </button>
           <button
             onClick={() => setSubTab('secondary')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              subTab === 'secondary' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#52667A] hover:text-[#123B64]'
+            className={`px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              subTab === 'secondary' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#475B70] hover:text-[#123B64]'
             }`}
           >
             {moduleKey === 'don-vi'
@@ -664,13 +664,13 @@ export function DataModulesView({
       {/* Filters Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#DCE5F0] rounded-lg p-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#7C91A6] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#576B80] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm theo Liên đội, mã bản ghi, nội dung..."
-            className="w-full pl-9 pr-3 py-1.5 text-sm bg-[#F5F8FC] border border-[#DCE5F0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-[#F5F8FC] border border-[#DCE5F0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
           />
         </div>
         {activeTableInfo.hasWorkflow && (
@@ -679,10 +679,10 @@ export function DataModulesView({
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`px-3 py-1.5 text-[13px] font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   statusFilter === st
                     ? 'bg-[#123B64] text-white'
-                    : 'bg-[#F5F8FC] text-[#52667A] hover:bg-[#EAF3FC]'
+                    : 'bg-[#F5F8FC] text-[#475B70] hover:bg-[#EAF3FC]'
                 }`}
               >
                 {st === 'ALL'
@@ -706,7 +706,7 @@ export function DataModulesView({
       <div className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-[#F5F8FC] text-[#52667A] text-xs font-semibold">
+            <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] font-semibold">
               <tr>
                 {renderHeaders().map((h) => (
                   <th key={h} className="px-4 py-3 text-left whitespace-nowrap">
@@ -737,7 +737,7 @@ export function DataModulesView({
                       <td className="px-4 py-3">
                         <WorkflowStatusText status={st} />
                         {row.reviewNote ? (
-                          <div className="text-[11px] text-[#B45309] mt-0.5 max-w-[180px] truncate" title={String(row.reviewNote)}>
+                          <div className="text-xs text-[#B45309] mt-0.5 max-w-[180px] truncate" title={String(row.reviewNote)}>
                             {String(row.reviewNote)}
                           </div>
                         ) : null}
@@ -749,7 +749,7 @@ export function DataModulesView({
                           <button
                             onClick={() => openEditForm(row)}
                             title="Sửa bản ghi"
-                            className="p-1.5 text-[#52667A] hover:text-[#1976D2] hover:bg-[#EAF3FC] rounded cursor-pointer"
+                            className="p-1.5 text-[#475B70] hover:text-[#1565C0] hover:bg-[#EAF3FC] rounded cursor-pointer"
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
@@ -760,7 +760,7 @@ export function DataModulesView({
                               onTransitionStatus(activeTableInfo.table, activeTableInfo.idField, rowId, dvId, 'SUBMITTED')
                             }
                             title="Gửi duyệt"
-                            className="p-1.5 text-[#1976D2] hover:bg-[#EAF3FC] rounded cursor-pointer"
+                            className="p-1.5 text-[#1565C0] hover:bg-[#EAF3FC] rounded cursor-pointer"
                           >
                             <Send className="w-4 h-4" />
                           </button>
@@ -772,7 +772,7 @@ export function DataModulesView({
                                 onTransitionStatus(activeTableInfo.table, activeTableInfo.idField, rowId, dvId, 'APPROVED')
                               }
                               title="Xác nhận đạt"
-                              className="p-1.5 text-[#24966B] hover:bg-[#ECFDF5] rounded cursor-pointer"
+                              className="p-1.5 text-[#1B7A56] hover:bg-[#ECFDF5] rounded cursor-pointer"
                             >
                               <Check className="w-4 h-4" />
                             </button>
@@ -824,7 +824,7 @@ export function DataModulesView({
                           </button>
                         )}
                         {!canEdit && !canReview && !canLock && (
-                          <span className="text-[11px] text-[#7C91A6]">Chỉ xem</span>
+                          <span className="text-xs text-[#576B80]">Chỉ xem</span>
                         )}
                       </div>
                     </td>
@@ -833,7 +833,7 @@ export function DataModulesView({
               })}
               {filteredRows.length === 0 && (
                 <tr>
-                  <td colSpan={renderHeaders().length + 2} className="px-4 py-10 text-center text-xs text-[#52667A]">
+                  <td colSpan={renderHeaders().length + 2} className="px-4 py-10 text-center text-sm text-[#475B70]">
                     Không có bản ghi phù hợp bộ lọc hiện tại.
                   </td>
                 </tr>
@@ -841,9 +841,9 @@ export function DataModulesView({
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-2.5 bg-[#F5F8FC] border-t border-[#DCE5F0] text-xs text-[#52667A] flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-[#F5F8FC] border-t border-[#DCE5F0] text-[13px] text-[#475B70] flex items-center justify-between">
           <span className="tabular-nums">Hiển thị {filteredRows.length} / {activeTableInfo.rows.length} bản ghi</span>
-          <span className="font-mono text-[11px]">Bảng Google Sheets: {activeTableInfo.table}</span>
+          <span className="font-mono text-xs text-[#576B80]">Bảng Google Sheets: {activeTableInfo.table}</span>
         </div>
       </div>
 
@@ -859,20 +859,20 @@ export function DataModulesView({
           <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t border-[#DCE5F0]">
             <button
               onClick={() => setFormOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-[#52667A] hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] font-medium text-[#475B70] hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg cursor-pointer"
             >
               Hủy
             </button>
             <button
               onClick={() => handleSubmitForm('DRAFT')}
-              className="px-4 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
             >
               Lưu nháp (DRAFT)
             </button>
             {activeTableInfo.hasWorkflow && (
               <button
                 onClick={() => handleSubmitForm('SUBMITTED')}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+                className="px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
               >
                 Gửi báo cáo (SUBMITTED)
               </button>
@@ -908,7 +908,7 @@ export function DataModulesView({
           <div className="flex justify-end gap-2">
             <button
               onClick={() => setRevisionModal(null)}
-              className="px-4 py-2 text-xs font-medium text-[#52667A] border border-[#DCE5F0] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] font-medium text-[#475B70] border border-[#DCE5F0] rounded-lg cursor-pointer"
             >
               Hủy
             </button>
@@ -929,7 +929,7 @@ export function DataModulesView({
                 }
                 setRevisionModal(null);
               }}
-              className={`px-4 py-2 text-xs font-medium text-white rounded-lg cursor-pointer ${
+              className={`px-4 py-2 text-[13px] font-medium text-white rounded-lg cursor-pointer ${
                 revisionModal?.mode === 'UNLOCK' ? 'bg-[#C93B3B] hover:bg-[#A82C2C]' : 'bg-[#B45309] hover:bg-[#92400E]'
               }`}
             >
@@ -982,7 +982,7 @@ function renderFormFields(
 
   const ldField = (
     <div>
-      <label className="block text-xs font-medium text-[#123B64] mb-1">Liên đội báo cáo *</label>
+      <label className="block text-[13px] font-medium text-[#123B64] mb-1">Liên đội báo cáo *</label>
       <select
         value={String(state.lienDoiId || '')}
         onChange={(e) => {
@@ -1002,7 +1002,7 @@ function renderFormFields(
 
   const numField = (label: string, key: string) => (
     <div>
-      <label className="block text-xs font-medium text-[#52667A] mb-1">{label}</label>
+      <label className="block text-[13px] font-medium text-[#475B70] mb-1">{label}</label>
       <input
         type="number"
         min={0}
@@ -1027,7 +1027,7 @@ function renderFormFields(
 
   const txtField = (label: string, key: string, placeholder = '') => (
     <div>
-      <label className="block text-xs font-medium text-[#52667A] mb-1">{label}</label>
+      <label className="block text-[13px] font-medium text-[#475B70] mb-1">{label}</label>
       <input
         type="text"
         value={String(state[key] ?? '')}
@@ -1066,7 +1066,7 @@ function renderFormFields(
           {txtField('Tên hoạt động *', 'tenHoatDong', 'Ví dụ: Hội thi Nghi thức Đội cấp Liên đội')}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">Nhóm hoạt động</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Nhóm hoạt động</label>
               <select value={String(state.nhomHoatDong)} onChange={(e) => set('nhomHoatDong', e.target.value)} className={inputCls}>
                 <option value="GIAO_DUC_TRUYEN_THONG">Giáo dục truyền thống</option>
                 <option value="HOC_TAP_SANG_TAO">Học tập sáng tạo</option>
@@ -1100,7 +1100,7 @@ function renderFormFields(
           {ldField}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">Sân chơi Trung ương</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Sân chơi Trung ương</label>
               <select value={String(state.sanChoiId)} onChange={(e) => set('sanChoiId', e.target.value)} className={inputCls}>
                 {db.SAN_CHOI_TW.filter((sc) => matchesRecordSchoolYear(sc.schoolYear, db.schoolYear)).map((sc) => (
                   <option key={sc.sanChoiId} value={sc.sanChoiId}>{sc.tenSanChoi}</option>
@@ -1185,7 +1185,7 @@ function renderFormFields(
           {ldField}
           {txtField('Tên mô hình đổi mới *', 'tenMoHinh')}
           <div>
-            <label className="block text-xs font-medium text-[#52667A] mb-1">Lĩnh vực</label>
+            <label className="block text-[13px] font-medium text-[#475B70] mb-1">Lĩnh vực</label>
             <select value={String(state.linhVuc)} onChange={(e) => set('linhVuc', e.target.value)} className={inputCls}>
               <option value="CHUYEN_DOI_SO">Chuyển đổi số</option>
               <option value="PHUONG_PHAP_GIAO_DUC">Phương pháp giáo dục</option>
@@ -1199,6 +1199,6 @@ function renderFormFields(
         </div>
       );
     default:
-      return <div className="text-xs text-[#52667A]">Sử dụng cấu trúc danh mục chuẩn trên Google Sheets để bổ sung trực tiếp.</div>;
+      return <div className="text-sm text-[#475B70]">Sử dụng cấu trúc danh mục chuẩn trên Google Sheets để bổ sung trực tiếp.</div>;
   }
 }

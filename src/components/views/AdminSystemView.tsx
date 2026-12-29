@@ -193,7 +193,7 @@ export function AdminSystemView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-[#123B64]">18. Quản lý người dùng &amp; phân quyền RBAC</h2>
-            <p className="text-xs text-[#52667A] mt-1">
+            <p className="text-sm text-[#475B70] mt-1">
               Đã tạo <strong className="text-[#123B64]">{wardCount}</strong> tài khoản Xã/Phường (<span className="font-mono font-semibold">CT-loạitên</span>, VD: <span className="font-mono">CT-xatruongxuan</span>) và <strong className="text-[#123B64]">{schoolCount}</strong> tài khoản Liên đội. Chỉ <span className="font-mono font-semibold">{OWNER_SUPER_ADMIN_EMAIL}</span> được thêm/xóa quản trị viên.
             </p>
           </div>
@@ -203,26 +203,26 @@ export function AdminSystemView({
                 {onProvisionWardAccounts && (
                   <button
                     onClick={onProvisionWardAccounts}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer whitespace-nowrap"
                   >
                     <Users className="w-4 h-4" /> Đồng bộ 103 X/P
                   </button>
                 )}
                 <button
                   onClick={onProvisionSchoolAccounts}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer whitespace-nowrap"
                 >
                   <Users className="w-4 h-4" /> Đồng bộ 239 LĐ
                 </button>
                 <button
                   onClick={handleExportUsersCsv}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-4 h-4" /> Xuất CSV
                 </button>
                 <button
                   onClick={openCreateModal}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer whitespace-nowrap"
                 >
                   <UserPlus className="w-4 h-4" /> Thêm người dùng
                 </button>
@@ -231,7 +231,7 @@ export function AdminSystemView({
           </div>
         </div>
 
-        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 text-xs text-[#123B64] space-y-1">
+        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 text-[13px] text-[#123B64] space-y-1">
           <div>
             <strong>Quy tắc bảo mật:</strong>{' '}
             {isOwner
@@ -250,14 +250,14 @@ export function AdminSystemView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-[#123B64]">Đồng bộ Cloud Firestore &amp; Firebase Auth</h3>
-                <p className="text-xs text-[#52667A] mt-0.5">
+                <p className="text-[13px] text-[#475B70] mt-0.5">
                   Chạy theo thứ tự: (1) Đồng bộ danh mục &amp; dữ liệu → (2) Quản trị &amp; Cán bộ → (3) 103 Xã/Phường → (4) 239 Liên đội.
                 </p>
               </div>
               <button
                 disabled={cloudBusy || cloudMode !== 'CLOUD'}
                 onClick={onRefreshFromCloud}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg cursor-pointer disabled:opacity-50 self-start sm:self-auto whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg cursor-pointer disabled:opacity-50 self-start sm:self-auto whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${cloudBusy ? 'animate-spin' : ''}`} />
                 Tải lại từ Cloud
@@ -265,14 +265,14 @@ export function AdminSystemView({
             </div>
             {cloudMode !== 'CLOUD' && onConnectGoogle && (
               <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="text-xs text-[#92400E]">
+                <div className="text-[13px] text-[#92400E]">
                   Bạn đang đăng nhập bằng mật khẩu cục bộ nên 3 nút Cloud đang tạm khóa. Hãy kết nối Google (<strong>{OWNER_SUPER_ADMIN_EMAIL}</strong>) để mở khóa ngay.
                 </div>
                 <button
                   type="button"
                   disabled={cloudBusy}
                   onClick={onConnectGoogle}
-                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap self-start sm:self-auto"
+                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-[13px] font-semibold text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap self-start sm:self-auto"
                 >
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -288,7 +288,7 @@ export function AdminSystemView({
               <button
                 disabled={cloudBusy || cloudMode !== 'CLOUD'}
                 onClick={onSyncCatalogToCloud}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <CloudUpload className="w-4 h-4" />
                 1. Đồng bộ danh mục &amp; dữ liệu lên Cloud
@@ -296,7 +296,7 @@ export function AdminSystemView({
               <button
                 disabled={cloudBusy || cloudMode !== 'CLOUD'}
                 onClick={() => onProvisionCloudAccounts('CITY_STAFF')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <Shield className="w-4 h-4" />
                 2. Kích hoạt Quản trị &amp; Cán bộ
@@ -304,7 +304,7 @@ export function AdminSystemView({
               <button
                 disabled={cloudBusy || cloudMode !== 'CLOUD'}
                 onClick={() => onProvisionCloudAccounts('WARDS')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <Users className="w-4 h-4" />
                 3. Kích hoạt 103 Xã/Phường
@@ -312,14 +312,14 @@ export function AdminSystemView({
               <button
                 disabled={cloudBusy || cloudMode !== 'CLOUD'}
                 onClick={() => onProvisionCloudAccounts('SCHOOLS')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D7E8F9] border border-[#C8DDF3] rounded-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <Users className="w-4 h-4" />
                 4. Kích hoạt 239 Liên đội
               </button>
             </div>
             {cloudProgress && (
-              <div className="text-xs font-medium text-[#1976D2] bg-[#F5F8FC] border border-[#DCE5F0] rounded-md px-3 py-2">
+              <div className="text-[13px] font-medium text-[#1565C0] bg-[#F5F8FC] border border-[#DCE5F0] rounded-md px-3 py-2">
                 {cloudProgress}
               </div>
             )}
@@ -327,7 +327,7 @@ export function AdminSystemView({
         )}
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap rounded-lg border border-[#DCE5F0] bg-white p-1 text-xs">
+          <div className="inline-flex flex-wrap rounded-lg border border-[#DCE5F0] bg-white p-1 text-[13px]">
             {[
               { id: 'ALL' as const, label: `Tất cả (${db.USERS.length})` },
               { id: 'STAFF' as const, label: `Quản trị & Cán bộ (${staffCount})` },
@@ -341,7 +341,7 @@ export function AdminSystemView({
                   setUserPage(1);
                 }}
                 className={`px-3 py-1.5 rounded-md font-medium cursor-pointer whitespace-nowrap ${
-                  userFilter === item.id ? 'bg-[#123B64] text-white' : 'text-[#52667A] hover:bg-[#F5F8FC]'
+                  userFilter === item.id ? 'bg-[#123B64] text-white' : 'text-[#475B70] hover:bg-[#F5F8FC]'
                 }`}
               >
                 {item.label}
@@ -349,7 +349,7 @@ export function AdminSystemView({
             ))}
           </div>
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-[#647B92] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#576B80] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={userSearch}
               onChange={(e) => {
@@ -357,7 +357,7 @@ export function AdminSystemView({
                 setUserPage(1);
               }}
               placeholder="Tìm CT-xa..., nk-th..., trường, xã/phường..."
-              className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
             />
           </div>
         </div>
@@ -365,7 +365,7 @@ export function AdminSystemView({
         <div className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#F5F8FC] text-[#52667A] text-xs font-semibold">
+              <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] font-semibold">
                 <tr>
                   <th className="px-4 py-3 text-left">Họ tên / Tài khoản</th>
                   <th className="px-4 py-3 text-left">Tên đăng nhập</th>
@@ -378,7 +378,7 @@ export function AdminSystemView({
               <tbody className="divide-y divide-[#EAF0F7]">
                 {pagedUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#647B92]">
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#475B70]">
                       Không tìm thấy tài khoản phù hợp.
                     </td>
                   </tr>
@@ -400,29 +400,29 @@ export function AdminSystemView({
                           <div className="font-medium text-[#12263A]">
                             {u.fullName}
                             {isRowOwner && (
-                              <span className="ml-2 text-[11px] font-semibold text-[#123B64]">(Chủ sở hữu)</span>
+                              <span className="ml-2 text-xs font-semibold text-[#123B64]">(Chủ sở hữu)</span>
                             )}
                           </div>
-                          <div className="text-xs font-mono text-[#647B92]">
+                          <div className="text-xs font-mono text-[#576B80] mt-0.5">
                             {u.email ? u.email : 'Chưa gắn Gmail'}
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           {u.username ? (
                             <div>
-                              <div className="text-xs font-mono font-semibold text-[#123B64]">{u.username}</div>
-                              <div className={`text-[11px] ${u.mustChangePassword ? 'text-[#B45309]' : 'text-[#24966B]'}`}>
+                              <div className="text-[13px] font-mono font-semibold text-[#123B64]">{u.username}</div>
+                              <div className={`text-xs mt-0.5 ${u.mustChangePassword ? 'text-[#B45309]' : 'text-[#1B7A56]'}`}>
                                 {u.mustChangePassword ? 'Mật khẩu mặc định' : 'Đã đổi mật khẩu'}
                               </div>
                             </div>
                           ) : (
-                            <span className="text-xs text-[#94A3B8]">Google OAuth</span>
+                            <span className="text-[13px] text-[#576B80]">Google OAuth</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#123B64]">
+                        <td className="px-4 py-3 text-[13px] text-[#123B64]">
                           {u.roles.map((r) => ROLE_LABELS[r] || r).join(' · ')}
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#52667A]">
+                        <td className="px-4 py-3 text-[13px] text-[#475B70]">
                           {u.roles.some((r) => ['SUPER_ADMIN', 'CITY_ADMIN', 'AUDITOR'].includes(r))
                             ? 'Toàn Thành phố Cần Thơ'
                             : [
@@ -434,8 +434,8 @@ export function AdminSystemView({
                                 .filter(Boolean)
                                 .join(' ') || 'Chưa gán'}
                         </td>
-                        <td className="px-4 py-3 text-xs font-medium">
-                          <span className={u.active ? 'text-[#24966B]' : 'text-[#C93B3B]'}>
+                        <td className="px-4 py-3 text-[13px] font-medium">
+                          <span className={u.active ? 'text-[#1B7A56]' : 'text-[#C93B3B]'}>
                             {u.active ? 'Hoạt động' : 'Đã khóa'}
                           </span>
                         </td>
@@ -446,23 +446,23 @@ export function AdminSystemView({
                                 setResetTarget(u);
                                 setNewResetPassword(DEFAULT_SCHOOL_PASSWORD);
                               }}
-                              className="inline-flex items-center gap-1 text-xs text-[#B45309] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[13px] text-[#B45309] hover:underline cursor-pointer"
                             >
-                              <KeyRound className="w-3 h-3" /> Đặt lại MK
+                              <KeyRound className="w-3.5 h-3.5" /> Đặt lại MK
                             </button>
                           )}
                           {canEditRow && (
                             <button
                               onClick={() => openEditModal(u)}
-                              className="inline-flex items-center gap-1 text-xs text-[#123B64] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[13px] text-[#123B64] hover:underline cursor-pointer"
                             >
-                              <Pencil className="w-3 h-3" /> Sửa
+                              <Pencil className="w-3.5 h-3.5" /> Sửa
                             </button>
                           )}
                           {canToggleRow && (
                             <button
                               onClick={() => onToggleUserActive(u.userId)}
-                              className="text-xs text-[#1976D2] hover:underline cursor-pointer"
+                              className="text-[13px] text-[#1565C0] hover:underline cursor-pointer"
                             >
                               {u.active ? 'Khóa' : 'Mở khóa'}
                             </button>
@@ -470,9 +470,9 @@ export function AdminSystemView({
                           {canRemoveRow && (
                             <button
                               onClick={() => setDeleteTarget(u)}
-                              className="inline-flex items-center gap-1 text-xs text-[#C93B3B] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[13px] text-[#C93B3B] hover:underline cursor-pointer"
                             >
-                              <Trash2 className="w-3 h-3" /> Xóa
+                              <Trash2 className="w-3.5 h-3.5" /> Xóa
                             </button>
                           )}
                         </td>
@@ -484,7 +484,7 @@ export function AdminSystemView({
             </table>
           </div>
           {totalPages > 1 && (
-            <div className="px-4 py-2.5 border-t border-[#EAF0F7] flex items-center justify-between text-xs text-[#52667A]">
+            <div className="px-4 py-2.5 border-t border-[#EAF0F7] flex items-center justify-between text-[13px] text-[#475B70]">
               <span>
                 Hiển thị {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredUsers.length)} / {filteredUsers.length} tài khoản
               </span>
@@ -517,9 +517,9 @@ export function AdminSystemView({
           onClose={() => setModalOpen(false)}
           maxWidth="max-w-lg"
         >
-          <div className="space-y-3">
+          <div className="space-y-3.5 text-sm">
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">
                 Tên đăng nhập {isSelectedSchoolOnly ? '(không dấu, VD: nk-thninhkieu)' : '(tùy chọn)'}
               </label>
               <input
@@ -531,7 +531,7 @@ export function AdminSystemView({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">
                 Email Google {isSelectedAdmin || Boolean(normalizeUsername(username)) ? '(không bắt buộc)' : '*'}
               </label>
               <input
@@ -542,21 +542,21 @@ export function AdminSystemView({
                 className="w-full px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg disabled:bg-[#F5F8FC]"
               />
               {isSelectedAdmin && (
-                <p className="text-[11px] text-[#647B92] mt-1">
+                <p className="text-xs text-[#576B80] mt-1 leading-relaxed">
                   Lưu ý: Tài khoản quản trị viên chưa gắn Gmail vẫn lưu và cập nhật bình thường. Trên Google Apps Script chính thức, tài khoản cần có Gmail nếu muốn đăng nhập trực tiếp qua Google OAuth.
                 </p>
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">Họ và tên *</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Họ và tên *</label>
               <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">Chức vụ</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Chức vụ</label>
               <input value={position} onChange={(e) => setPosition(e.target.value)} className="w-full px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1.5">Vai trò (có thể chọn nhiều)</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1.5">Vai trò (có thể chọn nhiều)</label>
               <div className="grid grid-cols-2 gap-2">
                 {(Object.keys(ROLE_LABELS) as RoleCode[]).map((role) => {
                   const lockedAdminRole =
@@ -566,7 +566,7 @@ export function AdminSystemView({
                   return (
                     <label
                       key={role}
-                      className={`flex items-center gap-2 text-xs ${lockedAdminRole || lockOwnerSelfRole ? 'text-[#94A3B8]' : 'text-[#12263A] cursor-pointer'}`}
+                      className={`flex items-center gap-2 text-[13px] ${lockedAdminRole || lockOwnerSelfRole ? 'text-[#576B80]' : 'text-[#12263A] cursor-pointer'}`}
                     >
                       <input
                         type="checkbox"
@@ -584,18 +584,18 @@ export function AdminSystemView({
                 })}
               </div>
               {!isOwner && (
-                <p className="text-[11px] text-[#B45309] mt-1">
+                <p className="text-xs text-[#B45309] mt-1">
                   Chỉ {OWNER_SUPER_ADMIN_EMAIL} mới được cấp vai trò SUPER_ADMIN hoặc CITY_ADMIN.
                 </p>
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">Phạm vi xã/phường (cho DISTRICT_ADMIN)</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Phạm vi xã/phường (cho DISTRICT_ADMIN)</label>
               <select
                 multiple
                 value={selectedDonViIds}
                 onChange={(e) => setSelectedDonViIds(Array.from(e.target.selectedOptions, (o) => o.value))}
-                className="w-full px-3 py-2 text-xs border border-[#DCE5F0] rounded-lg h-24"
+                className="w-full px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg h-24"
               >
                 {db.DON_VI.filter((d) => d.loaiDonVi !== 'THANH_PHO').map((d) => (
                   <option key={d.donViId} value={d.donViId}>{d.tenDonVi}</option>
@@ -603,12 +603,12 @@ export function AdminSystemView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#52667A] mb-1">Phạm vi Liên đội (cho SCHOOL_ADMIN)</label>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Phạm vi Liên đội (cho SCHOOL_ADMIN)</label>
               <select
                 multiple
                 value={selectedLienDoiIds}
                 onChange={(e) => setSelectedLienDoiIds(Array.from(e.target.selectedOptions, (o) => o.value))}
-                className="w-full px-3 py-2 text-xs border border-[#DCE5F0] rounded-lg h-24"
+                className="w-full px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg h-24"
               >
                 {db.LIEN_DOI.map((l) => (
                   <option key={l.lienDoiId} value={l.lienDoiId}>{l.tenLienDoi}</option>
@@ -616,7 +616,7 @@ export function AdminSystemView({
               </select>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[#DCE5F0]">
-              <button onClick={() => setModalOpen(false)} className="px-4 py-2 text-xs border border-[#DCE5F0] rounded-lg cursor-pointer">Hủy</button>
+              <button onClick={() => setModalOpen(false)} className="px-4 py-2 text-[13px] border border-[#DCE5F0] rounded-lg cursor-pointer">Hủy</button>
               <button
                 onClick={() => {
                   const cleanEmail = email.trim().toLowerCase();
@@ -663,7 +663,7 @@ export function AdminSystemView({
                   setFullName('');
                   setPosition('');
                 }}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#123B64] rounded-lg cursor-pointer"
+                className="px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] rounded-lg cursor-pointer"
               >
                 {editingUserId ? 'Cập nhật tài khoản' : 'Lưu tài khoản'}
               </button>
@@ -678,13 +678,13 @@ export function AdminSystemView({
           maxWidth="max-w-md"
         >
           {resetTarget && (
-            <div className="space-y-4 text-xs">
-              <p className="text-[#12263A]">
+            <div className="space-y-4 text-sm">
+              <p className="text-[#12263A] leading-relaxed">
                 Đặt lại mật khẩu cho <strong>{resetTarget.fullName}</strong> (
                 <span className="font-mono font-semibold">{resetTarget.username}</span>). Mật khẩu sẽ được băm SHA-256 kèm salt và đánh dấu yêu cầu đổi mật khẩu khi đăng nhập.
               </p>
               <div>
-                <label className="block font-medium text-[#52667A] mb-1">Mật khẩu mới (tối thiểu 8 ký tự)</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Mật khẩu mới (tối thiểu 8 ký tự)</label>
                 <input
                   type="password"
                   value={newResetPassword}
@@ -695,7 +695,7 @@ export function AdminSystemView({
               <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0]">
                 <button
                   onClick={() => setResetTarget(null)}
-                  className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-[13px] border border-[#DCE5F0] rounded-lg cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -709,7 +709,7 @@ export function AdminSystemView({
                     setResetTarget(null);
                     setNewResetPassword('');
                   }}
-                  className="px-4 py-2 font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
                 >
                   Xác nhận đặt lại
                 </button>
@@ -725,8 +725,8 @@ export function AdminSystemView({
           maxWidth="max-w-md"
         >
           {deleteTarget && (
-            <div className="space-y-4 text-xs">
-              <p className="text-[#12263A]">
+            <div className="space-y-4 text-sm">
+              <p className="text-[#12263A] leading-relaxed">
                 Bạn có chắc muốn xóa tài khoản <strong>{deleteTarget.fullName}</strong> (
                 <span className="font-mono">{deleteTarget.email || 'Chưa gắn Gmail'}</span> —{' '}
                 {deleteTarget.roles.map((r) => ROLE_LABELS[r] || r).join(', ')}) khỏi hệ thống? Thao tác này sẽ được ghi vào nhật ký <code>AUDIT_LOG</code>.
@@ -734,7 +734,7 @@ export function AdminSystemView({
               <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0]">
                 <button
                   onClick={() => setDeleteTarget(null)}
-                  className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-[13px] border border-[#DCE5F0] rounded-lg cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -743,7 +743,7 @@ export function AdminSystemView({
                     onDeleteUser(deleteTarget.userId);
                     setDeleteTarget(null);
                   }}
-                  className="px-4 py-2 font-medium text-white bg-[#C93B3B] hover:bg-[#A82C2C] rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-[13px] font-medium text-white bg-[#C93B3B] hover:bg-[#A82C2C] rounded-lg cursor-pointer"
                 >
                   Xóa tài khoản
                 </button>
@@ -765,19 +765,19 @@ export function AdminSystemView({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-[#123B64]">19. Nhật ký hệ thống (AUDIT_LOG)</h2>
-            <p className="text-xs text-[#52667A] mt-1">Cơ chế chỉ ghi nối thêm (append-only): lưu người sửa, thời điểm, hành động, nội dung thay đổi và lý do mở khóa/yêu cầu bổ sung.</p>
+            <p className="text-sm text-[#475B70] mt-1">Cơ chế chỉ ghi nối thêm (append-only): lưu người sửa, thời điểm, hành động, nội dung thay đổi và lý do mở khóa/yêu cầu bổ sung.</p>
           </div>
           <input
             value={auditFilter}
             onChange={(e) => setAuditFilter(e.target.value)}
             placeholder="Lọc email, hành động, mã bản ghi..."
-            className="px-3 py-2 text-xs bg-white border border-[#DCE5F0] rounded-lg w-64"
+            className="px-3 py-2 text-sm bg-white border border-[#DCE5F0] rounded-lg w-64"
           />
         </div>
         <div className="bg-white border border-[#DCE5F0] rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#F5F8FC] text-[#52667A] text-xs font-semibold">
+              <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] font-semibold">
                 <tr>
                   <th className="px-4 py-3 text-left">Thời gian</th>
                   <th className="px-4 py-3 text-left">Tài khoản / Vai trò</th>
@@ -789,20 +789,20 @@ export function AdminSystemView({
               <tbody className="divide-y divide-[#EAF0F7]">
                 {filtered.map((l) => (
                   <tr key={l.logId} className="hover:bg-[#F8FBFF]">
-                    <td className="px-4 py-3 font-mono text-xs text-[#52667A] whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono text-[13px] text-[#475B70] whitespace-nowrap">
                       {new Date(l.timestamp).toLocaleString('vi-VN')}
                     </td>
-                    <td className="px-4 py-3 text-xs">
+                    <td className="px-4 py-3 text-[13px]">
                       <div className="font-mono text-[#12263A]">{l.userEmail}</div>
-                      <div className="text-[#647B92]">{l.userRole}</div>
+                      <div className="text-xs text-[#576B80] mt-0.5">{l.userRole}</div>
                     </td>
-                    <td className="px-4 py-3 text-xs font-semibold text-[#123B64] whitespace-nowrap">{l.action}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#52667A] whitespace-nowrap">
+                    <td className="px-4 py-3 text-[13px] font-semibold text-[#123B64] whitespace-nowrap">{l.action}</td>
+                    <td className="px-4 py-3 font-mono text-[13px] text-[#475B70] whitespace-nowrap">
                       {l.tableName} · {l.recordId}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#12263A]">
+                    <td className="px-4 py-3 text-sm text-[#12263A]">
                       <div>{l.summary}</div>
-                      {l.reason && <div className="text-[#B45309] mt-0.5">Lý do: {l.reason}</div>}
+                      {l.reason && <div className="text-[13px] text-[#B45309] mt-0.5">Lý do: {l.reason}</div>}
                     </td>
                   </tr>
                 ))}
@@ -866,13 +866,13 @@ export function AdminSystemView({
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-[#123B64]">20. Sao lưu &amp; phục hồi dữ liệu</h2>
-        <p className="text-xs text-[#52667A] mt-1">
+        <p className="text-sm text-[#475B70] mt-1">
           Xuất bản sao lưu JSON toàn bộ hệ thống (danh mục 103 xã/phường, 239 Liên đội, 10 bảng nghiệp vụ, cấu hình N/A theo năm học và nhật ký kiểm toán) hoặc phục hồi có xác nhận kèm đồng bộ trực tiếp lên Cloud Firestore.
         </p>
       </div>
 
       {cloudProgress && (
-        <div className="text-xs font-medium text-[#1976D2] bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex items-center gap-2">
+        <div className="text-[13px] font-medium text-[#1565C0] bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex items-center gap-2">
           <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
           <span>{cloudProgress}</span>
         </div>
@@ -883,7 +883,7 @@ export function AdminSystemView({
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
             <Download className="w-4 h-4 text-[#1976D2]" /> Sao lưu toàn bộ JSON
           </div>
-          <p className="text-xs text-[#52667A]">
+          <p className="text-[13px] text-[#475B70] leading-relaxed">
             Xuất snapshot dữ liệu năm học <strong className="font-mono">{db.schoolYear}</strong> kèm cấu hình miễn trừ N/A và nhật ký kiểm toán.
           </p>
           <button
@@ -900,7 +900,7 @@ export function AdminSystemView({
               );
               onNotify('success', 'Đã tải xuống bản sao lưu JSON thành công.');
             }}
-            className="w-full px-4 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+            className="w-full px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
           >
             Tải xuống bản sao lưu
           </button>
@@ -908,16 +908,16 @@ export function AdminSystemView({
 
         <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 space-y-3">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
-            <Upload className="w-4 h-4 text-[#24966B]" /> Phục hồi từ tệp JSON
+            <Upload className="w-4 h-4 text-[#1B7A56]" /> Phục hồi từ tệp JSON
           </div>
-          <p className="text-xs text-[#52667A]">
+          <p className="text-[13px] text-[#475B70] leading-relaxed">
             Chỉ tài khoản SUPER_ADMIN được phép phục hồi. Yêu cầu xác nhận rõ ràng trước khi ghi đè và hỗ trợ đồng bộ thẳng lên Cloud Firestore.
           </p>
           <label
-            className={`block w-full text-center px-4 py-2 text-xs font-medium rounded-lg border border-[#DCE5F0] ${
+            className={`block w-full text-center px-4 py-2 text-[13px] font-medium rounded-lg border border-[#DCE5F0] ${
               canRestoreBackup(user) && !cloudBusy
                 ? 'bg-[#EAF3FC] text-[#123B64] cursor-pointer hover:bg-[#D6E8FA]'
-                : 'bg-[#F5F8FC] text-[#7C91A6] cursor-not-allowed'
+                : 'bg-[#F5F8FC] text-[#576B80] cursor-not-allowed'
             }`}
           >
             {cloudBusy ? 'Đang đồng bộ phục hồi...' : 'Chọn tệp sao lưu (.json)'}
@@ -936,12 +936,12 @@ export function AdminSystemView({
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
               <RotateCcw className="w-4 h-4 text-[#B45309]" /> Khôi phục danh mục gốc (Dev)
             </div>
-            <p className="text-xs text-[#52667A]">
+            <p className="text-[13px] text-[#475B70] leading-relaxed">
               Chỉ hiển thị trên môi trường phát triển (Development). Tự động ẩn và khóa hoàn toàn trên Production.
             </p>
             <button
               onClick={onResetDemo}
-              className="w-full px-4 py-2 text-xs font-medium text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] rounded-lg cursor-pointer"
+              className="w-full px-4 py-2 text-[13px] font-medium text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] rounded-lg cursor-pointer"
             >
               Đặt lại dữ liệu giả lập
             </button>
@@ -949,19 +949,19 @@ export function AdminSystemView({
         ) : (
           <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 space-y-3">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#123B64]">
-              <Shield className="w-4 h-4 text-[#24966B]" /> Bảo vệ dữ liệu Production
+              <Shield className="w-4 h-4 text-[#1B7A56]" /> Bảo vệ dữ liệu Production
             </div>
-            <p className="text-xs text-[#52667A]">
+            <p className="text-[13px] text-[#475B70] leading-relaxed">
               Chức năng đặt lại dữ liệu giả lập đã được <strong>khóa hoàn toàn</strong> trên môi trường Production. Dữ liệu Cloud Firestore được bảo vệ bởi PITR (7 ngày) và Scheduled Backups.
             </p>
-            <div className="w-full px-3 py-2 text-center text-[11px] font-semibold text-[#1E7E5A] bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg">
+            <div className="w-full px-3 py-2 text-center text-xs font-semibold text-[#1E7E5A] bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg">
               Chế độ an toàn Production đang bật
             </div>
           </div>
         )}
       </div>
 
-      <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 flex items-start gap-3 text-xs text-[#52667A]">
+      <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 flex items-start gap-3 text-[13px] text-[#475B70]">
         <Shield className="w-4 h-4 text-[#123B64] shrink-0 mt-0.5" />
         <div className="space-y-1">
           <div className="font-semibold text-[#123B64]">
@@ -990,15 +990,15 @@ export function AdminSystemView({
         maxWidth="max-w-lg"
       >
         {restorePreview && (
-          <div className="space-y-4 text-xs">
-            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg p-3.5 flex items-start gap-2.5 text-[#92400E]">
+          <div className="space-y-4 text-sm">
+            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg p-3.5 flex items-start gap-2.5 text-[13px] text-[#92400E]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
                 <strong>Cảnh báo quan trọng:</strong> Vui lòng kiểm tra kỹ thông tin bản sao lưu bên dưới và tải xuống một bản sao lưu hiện tại trước khi xác nhận ghi đè.
               </div>
             </div>
 
-            <div className="bg-[#F8FBFF] border border-[#DCE5F0] rounded-lg p-3.5 space-y-1.5 text-[#12263A]">
+            <div className="bg-[#F8FBFF] border border-[#DCE5F0] rounded-lg p-3.5 space-y-1.5 text-[13px] text-[#12263A]">
               <div>
                 <strong>Tệp đã chọn:</strong> <span className="font-mono">{restorePreview.fileName}</span>
               </div>
@@ -1006,7 +1006,7 @@ export function AdminSystemView({
                 <strong>Năm học trong tệp:</strong>{' '}
                 <span className="font-mono font-semibold text-[#123B64]">{restorePreview.schoolYear}</span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 pt-1 font-mono text-[11px] text-[#52667A]">
+              <div className="grid grid-cols-2 gap-1.5 pt-1 font-mono text-xs text-[#475B70]">
                 <span>Đơn vị: {restorePreview.donViCount}</span>
                 <span>Liên đội: {restorePreview.lienDoiCount}</span>
                 <span>Tài khoản: {restorePreview.usersCount}</span>
@@ -1017,7 +1017,7 @@ export function AdminSystemView({
             </div>
 
             {cloudMode === 'CLOUD' ? (
-              <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#C8DDF3] bg-[#EAF3FC] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3 rounded-lg border border-[#C8DDF3] bg-[#EAF3FC] cursor-pointer text-[13px]">
                 <input
                   type="checkbox"
                   checked={restoreSyncCloud}
@@ -1026,19 +1026,19 @@ export function AdminSystemView({
                 />
                 <div className="text-[#123B64]">
                   <div className="font-semibold">Đồng bộ dữ liệu phục hồi lên Cloud Firestore</div>
-                  <div className="text-[11px] text-[#3A5A7A] mt-0.5">
+                  <div className="text-xs text-[#3A5A7A] mt-0.5 leading-relaxed">
                     Tự động đẩy toàn bộ danh mục, cấu hình N/A theo năm học và các bản ghi trong tệp JSON lên Cloud Firestore để áp dụng cho mọi thiết bị.
                   </div>
                 </div>
               </label>
             ) : (
-              <div className="p-3 rounded-lg border border-[#DCE5F0] bg-[#F5F8FC] text-[#52667A]">
+              <div className="p-3 rounded-lg border border-[#DCE5F0] bg-[#F5F8FC] text-[13px] text-[#475B70]">
                 Phiên hiện tại đang ở <strong>chế độ cục bộ (LOCAL)</strong>. Nếu muốn đẩy dữ liệu phục hồi lên Cloud Firestore, hãy đăng nhập Google bằng tài khoản Chủ sở hữu (<span className="font-mono">{OWNER_SUPER_ADMIN_EMAIL}</span>) trước khi phục hồi.
               </div>
             )}
 
             <div>
-              <label className="block font-medium text-[#12263A] mb-1">
+              <label className="block text-[13px] font-medium text-[#12263A] mb-1">
                 Nhập cụm từ <code className="px-1.5 py-0.5 bg-[#F1F5F9] rounded font-bold text-[#C93B3B]">PHUC HOI</code> để mở khóa nút xác nhận:
               </label>
               <input
@@ -1054,7 +1054,7 @@ export function AdminSystemView({
               <button
                 type="button"
                 onClick={() => setRestorePreview(null)}
-                className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+                className="px-4 py-2 text-[13px] border border-[#DCE5F0] rounded-lg cursor-pointer"
               >
                 Hủy
               </button>
@@ -1068,7 +1068,7 @@ export function AdminSystemView({
                   setRestoreConfirmText('');
                   onRestoreJson(payload, { syncToCloud: syncCloud });
                 }}
-                className="px-4 py-2 font-semibold text-white bg-[#C93B3B] hover:bg-[#A82C2C] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg cursor-pointer"
+                className="px-4 py-2 text-[13px] font-semibold text-white bg-[#C93B3B] hover:bg-[#A82C2C] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg cursor-pointer"
               >
                 Xác nhận phục hồi dữ liệu
               </button>

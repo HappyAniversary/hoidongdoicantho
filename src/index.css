@@ -10,8 +10,9 @@
   --color-surface: #FFFFFF;
   --color-border-subtle: #DCE5F0;
   --color-ink: #12263A;
-  --color-ink-muted: #52667A;
-  --color-brand-green: #24966B;
+  --color-ink-muted: #475B70;
+  --color-ink-subtle: #576B80;
+  --color-brand-green: #1B7A56;
   --color-brand-gold: #D5A443;
   --color-brand-red: #C93B3B;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -21,8 +22,15 @@
 @layer base {
   body {
     font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
     background-color: var(--color-canvas);
     color: var(--color-ink);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-ink-subtle);
+    opacity: 1;
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;

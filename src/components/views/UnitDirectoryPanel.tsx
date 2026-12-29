@@ -421,7 +421,7 @@ export function UnitDirectoryPanel({
 
   const previewWardCount = new Set(previewRows.map((r) => normalizeHeader(r.tenDonVi))).size;
   const inputCls =
-    'w-full px-3 py-2 text-xs border border-[#DCE5F0] rounded-lg bg-white text-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#1976D2]';
+    'w-full px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg bg-white text-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#1976D2]';
 
   return (
     <div className="space-y-5">
@@ -431,7 +431,7 @@ export function UnitDirectoryPanel({
           <h2 className="text-xl font-bold text-[#123B64]">
             4. Danh mục thống kê 103 xã, phường &amp; 239 Liên đội
           </h2>
-          <p className="text-xs text-[#52667A] mt-1 max-w-3xl">
+          <p className="text-sm text-[#475B70] mt-1 max-w-3xl">
             Quản lý tập trung toàn bộ danh mục đơn vị hành chính và Liên đội năm học {db.schoolYear}. Hỗ trợ nhập hàng loạt từ tệp Excel/CSV chính thức và tự tạo khai báo đối với các đơn vị phát sinh.
           </p>
         </div>
@@ -439,7 +439,7 @@ export function UnitDirectoryPanel({
           <button
             type="button"
             onClick={handleExportDirectory}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Xuất danh mục
           </button>
@@ -451,7 +451,7 @@ export function UnitDirectoryPanel({
                 setPasteText('');
                 setImportOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-[#EAF3FC] border border-[#C8DDF3] hover:bg-[#DCEAF9] rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] border border-[#C8DDF3] hover:bg-[#DCEAF9] rounded-lg cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" /> Nhập Excel/CSV (103/239)
             </button>
@@ -460,7 +460,7 @@ export function UnitDirectoryPanel({
             <button
               type="button"
               onClick={() => openCreate('LIEN_DOI')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Tự tạo đơn vị phát sinh
             </button>
@@ -470,7 +470,7 @@ export function UnitDirectoryPanel({
 
       {/* Notice when official 103/239 file has not been loaded yet vs verified */}
       {activeWards.length < TARGET_WARDS || activeSchools.length < TARGET_SCHOOLS ? (
-        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-3 flex items-start gap-2.5 text-xs text-[#92400E]">
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-3 flex items-start gap-2.5 text-[13px] text-[#92400E]">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div>
@@ -484,7 +484,7 @@ export function UnitDirectoryPanel({
           </div>
         </div>
       ) : (
-        <div className="bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg px-4 py-3 flex items-start gap-2.5 text-xs text-[#065F46]">
+        <div className="bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg px-4 py-3 flex items-start gap-2.5 text-[13px] text-[#065F46]">
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             <strong>Đã nạp danh mục chính thức từ THONG KE LIEN DOI.pdf:</strong>{' '}
@@ -500,71 +500,71 @@ export function UnitDirectoryPanel({
       {/* KPI Statistics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[#DCE5F0] rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#52667A]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#475B70]">
             <span>Xã / phường đang hoạt động</span>
             <Building2 className="w-4 h-4 text-[#1976D2]" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono tabular-nums text-[#123B64]">{activeWards.length}</span>
-            <span className="text-sm text-[#7C91A6] font-mono">/ {TARGET_WARDS}</span>
+            <span className="text-sm text-[#576B80] font-mono">/ {TARGET_WARDS}</span>
           </div>
           <div className="mt-2.5 h-1.5 bg-[#EAF3FC] rounded-full overflow-hidden">
             <div className="h-full bg-[#1976D2] rounded-full transition-all" style={{ width: `${wardPct}%` }} />
           </div>
-          <div className="mt-1.5 text-[11px] text-[#647B92]">
+          <div className="mt-1.5 text-xs text-[#576B80]">
             {activeWards.filter((d) => d.loaiDonVi === 'PHUONG').length} phường · {activeWards.filter((d) => d.loaiDonVi === 'XA').length} xã
             {activeWards.length < TARGET_WARDS ? ` (thiếu ${TARGET_WARDS - activeWards.length})` : ''}
           </div>
         </div>
 
         <div className="bg-white border border-[#DCE5F0] rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#52667A]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#475B70]">
             <span>Liên đội đang hoạt động</span>
-            <School className="w-4 h-4 text-[#24966B]" />
+            <School className="w-4 h-4 text-[#1B7A56]" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono tabular-nums text-[#123B64]">{activeSchools.length}</span>
-            <span className="text-sm text-[#7C91A6] font-mono">/ {TARGET_SCHOOLS}</span>
+            <span className="text-sm text-[#576B80] font-mono">/ {TARGET_SCHOOLS}</span>
           </div>
           <div className="mt-2.5 h-1.5 bg-[#EAF3FC] rounded-full overflow-hidden">
             <div className="h-full bg-[#24966B] rounded-full transition-all" style={{ width: `${schoolPct}%` }} />
           </div>
-          <div className="mt-1.5 text-[11px] text-[#647B92]">
+          <div className="mt-1.5 text-xs text-[#576B80]">
             {activeSchools.length >= TARGET_SCHOOLS ? 'Đã nạp đủ chỉ tiêu' : `Còn thiếu ${TARGET_SCHOOLS - activeSchools.length} Liên đội`}
           </div>
         </div>
 
         <div className="bg-white border border-[#DCE5F0] rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#52667A]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#475B70]">
             <span>Cơ cấu theo cấp học</span>
             <Info className="w-4 h-4 text-[#123B64]" />
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div className="bg-[#F5F8FC] rounded-lg py-1.5">
               <div className="text-base font-bold font-mono tabular-nums text-[#123B64]">{levelCounts.th}</div>
-              <div className="text-[10px] text-[#647B92]">Tiểu học</div>
+              <div className="text-xs font-medium text-[#475B70]">Tiểu học</div>
             </div>
             <div className="bg-[#F5F8FC] rounded-lg py-1.5">
               <div className="text-base font-bold font-mono tabular-nums text-[#123B64]">{levelCounts.thcs}</div>
-              <div className="text-[10px] text-[#647B92]">THCS</div>
+              <div className="text-xs font-medium text-[#475B70]">THCS</div>
             </div>
             <div className="bg-[#F5F8FC] rounded-lg py-1.5">
               <div className="text-base font-bold font-mono tabular-nums text-[#123B64]">{levelCounts.lc}</div>
-              <div className="text-[10px] text-[#647B92]">Liên cấp</div>
+              <div className="text-xs font-medium text-[#475B70]">Liên cấp</div>
             </div>
           </div>
         </div>
 
         <div className="bg-white border border-[#DCE5F0] rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#52667A]">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#475B70]">
             <span>Phát sinh chờ TP duyệt</span>
-            <Clock className="w-4 h-4 text-[#D97706]" />
+            <Clock className="w-4 h-4 text-[#B45309]" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold font-mono tabular-nums text-[#B45309]">{pendingTotal}</span>
-            <span className="text-xs text-[#647B92]">đơn vị tự khai</span>
+            <span className="text-[13px] text-[#475B70]">đơn vị tự khai</span>
           </div>
-          <div className="mt-2 text-[11px] text-[#647B92]">
+          <div className="mt-2 text-xs text-[#576B80]">
             {pendingWards.length} xã/phường · {pendingSchools.length} Liên đội (chưa tính vào mẫu 1.1)
           </div>
         </div>
@@ -582,8 +582,8 @@ export function UnitDirectoryPanel({
             key={t.id}
             type="button"
             onClick={() => setTab(t.id as typeof tab)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              tab === t.id ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#52667A] hover:text-[#123B64]'
+            className={`px-3 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              tab === t.id ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#475B70] hover:text-[#123B64]'
             }`}
           >
             {t.label}
@@ -595,19 +595,19 @@ export function UnitDirectoryPanel({
       {tab !== 'pending' && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-white border border-[#DCE5F0] rounded-lg p-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[#7C91A6] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#576B80] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo mã, tên xã/phường hoặc Liên đội..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
             />
           </div>
           <select
             value={wardFilter}
             onChange={(e) => setWardFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-[#DCE5F0] rounded-lg bg-white text-[#12263A]"
+            className="px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg bg-white text-[#12263A]"
           >
             <option value="ALL">Tất cả xã / phường</option>
             {wards.map((d) => (
@@ -620,7 +620,7 @@ export function UnitDirectoryPanel({
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-[#DCE5F0] rounded-lg bg-white text-[#12263A]"
+              className="px-3 py-2 text-sm border border-[#DCE5F0] rounded-lg bg-white text-[#12263A]"
             >
               <option value="ALL">Tất cả cấp học</option>
               <option value="TIEU_HOC">Tiểu học</option>
@@ -635,8 +635,8 @@ export function UnitDirectoryPanel({
       <div className="bg-white border border-[#DCE5F0] rounded-xl overflow-hidden">
         {tab === 'stats' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F5F8FC] text-[#52667A] border-b border-[#DCE5F0]">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] border-b border-[#DCE5F0]">
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Mã</th>
                   <th className="px-4 py-3 text-left font-semibold">Xã / Phường</th>
@@ -652,9 +652,9 @@ export function UnitDirectoryPanel({
               <tbody className="divide-y divide-[#EEF3F8]">
                 {filteredWardStats.map(({ dv, stat }) => (
                   <tr key={dv.donViId} className="hover:bg-[#F8FBFF]">
-                    <td className="px-4 py-2.5 font-mono text-[#647B92]">{dv.maDonVi}</td>
+                    <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{dv.maDonVi}</td>
                     <td className="px-4 py-2.5 font-medium text-[#12263A]">{dv.tenDonVi}</td>
-                    <td className="px-4 py-2.5 text-center">{dv.loaiDonVi === 'XA' ? 'Xã' : 'Phường'}</td>
+                    <td className="px-4 py-2.5 text-center text-[#475B70]">{dv.loaiDonVi === 'XA' ? 'Xã' : 'Phường'}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">{stat.th}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">{stat.thcs}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">{stat.lc}</td>
@@ -668,14 +668,14 @@ export function UnitDirectoryPanel({
                       {stat.pending > 0 ? (
                         <span className="text-[#B45309] font-medium">{stat.pending} chờ duyệt</span>
                       ) : (
-                        <span className="text-[#94A3B8]">—</span>
+                        <span className="text-[#576B80]">—</span>
                       )}
                     </td>
                   </tr>
                 ))}
                 {filteredWardStats.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-[#647B92]">
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#475B70]">
                       Không tìm thấy xã/phường nào khớp bộ lọc.
                     </td>
                   </tr>
@@ -687,8 +687,8 @@ export function UnitDirectoryPanel({
 
         {tab === 'schools' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F5F8FC] text-[#52667A] border-b border-[#DCE5F0]">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] border-b border-[#DCE5F0]">
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Mã LĐ</th>
                   <th className="px-4 py-3 text-left font-semibold">Tên Liên đội / Trường</th>
@@ -702,28 +702,28 @@ export function UnitDirectoryPanel({
               <tbody className="divide-y divide-[#EEF3F8]">
                 {filteredSchools.map((l) => (
                   <tr key={l.lienDoiId} className="hover:bg-[#F8FBFF]">
-                    <td className="px-4 py-2.5 font-mono text-[#647B92]">{l.maLienDoi}</td>
+                    <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{l.maLienDoi}</td>
                     <td className="px-4 py-2.5 font-medium text-[#12263A]">
                       {l.tenLienDoi}
-                      <div className="text-[11px] text-[#647B92] font-normal">{l.tenTruong}</div>
+                      <div className="text-xs text-[#576B80] font-normal mt-0.5">{l.tenTruong}</div>
                     </td>
-                    <td className="px-4 py-2.5 text-[#52667A]">{donViMap[l.donViId] || l.donViId}</td>
-                    <td className="px-4 py-2.5 text-center">
+                    <td className="px-4 py-2.5 text-[#475B70]">{donViMap[l.donViId] || l.donViId}</td>
+                    <td className="px-4 py-2.5 text-center text-[#475B70]">
                       {l.capHoc === 'TIEU_HOC' ? 'Tiểu học' : l.capHoc === 'THCS' ? 'THCS' : 'Liên cấp'}
                     </td>
-                    <td className="px-4 py-2.5 text-[#52667A]">
+                    <td className="px-4 py-2.5 text-[#475B70]">
                       {l.giaoVienTPT || 'Chưa cập nhật'}
-                      {l.emailTPT && <div className="text-[11px] font-mono text-[#647B92]">{l.emailTPT}</div>}
+                      {l.emailTPT && <div className="text-xs font-mono text-[#576B80] mt-0.5">{l.emailTPT}</div>}
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                       {(l.tongSoThieuNhi || 0).toLocaleString('vi-VN')}
                     </td>
-                    <td className="px-4 py-2.5 text-center text-[#24966B] font-medium">{l.recordStatus}</td>
+                    <td className="px-4 py-2.5 text-center text-[13px] text-[#1B7A56] font-medium">{l.recordStatus}</td>
                   </tr>
                 ))}
                 {filteredSchools.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-[#647B92]">
+                    <td colSpan={7} className="px-4 py-8 text-center text-sm text-[#475B70]">
                       Không tìm thấy Liên đội nào khớp bộ lọc.
                     </td>
                   </tr>
@@ -735,8 +735,8 @@ export function UnitDirectoryPanel({
 
         {tab === 'wards' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F5F8FC] text-[#52667A] border-b border-[#DCE5F0]">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] border-b border-[#DCE5F0]">
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Mã XP</th>
                   <th className="px-4 py-3 text-left font-semibold">Tên đơn vị</th>
@@ -749,18 +749,18 @@ export function UnitDirectoryPanel({
               <tbody className="divide-y divide-[#EEF3F8]">
                 {filteredWardStats.map(({ dv }) => (
                   <tr key={dv.donViId} className="hover:bg-[#F8FBFF]">
-                    <td className="px-4 py-2.5 font-mono text-[#647B92]">{dv.maDonVi}</td>
+                    <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{dv.maDonVi}</td>
                     <td className="px-4 py-2.5 font-medium text-[#12263A]">{dv.tenDonVi}</td>
-                    <td className="px-4 py-2.5 text-center">{dv.loaiDonVi === 'XA' ? 'Xã' : 'Phường'}</td>
+                    <td className="px-4 py-2.5 text-center text-[#475B70]">{dv.loaiDonVi === 'XA' ? 'Xã' : 'Phường'}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">{dv.soLienDoiKeHoach}</td>
-                    <td className="px-4 py-2.5 font-mono text-[#647B92]">{dv.sapNhapTuId || '—'}</td>
-                    <td className="px-4 py-2.5 text-center font-medium">
+                    <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{dv.sapNhapTuId || '—'}</td>
+                    <td className="px-4 py-2.5 text-center text-[13px] font-medium">
                       <span
                         className={
                           dv.recordStatus === 'ACTIVE'
-                            ? 'text-[#24966B]'
+                            ? 'text-[#1B7A56]'
                             : dv.recordStatus === 'MERGED'
-                            ? 'text-[#647B92]'
+                            ? 'text-[#576B80]'
                             : 'text-[#B45309]'
                         }
                       >
@@ -776,7 +776,7 @@ export function UnitDirectoryPanel({
 
         {tab === 'pending' && (
           <div className="p-4 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 text-xs text-[#123B64]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 text-[13px] text-[#123B64]">
               <span>
                 Đơn vị phát sinh tự khai sẽ ở trạng thái chờ duyệt (chưa cộng vào mẫu số 1.1) cho tới khi Hội đồng Đội TP xác nhận kích hoạt.
               </span>
@@ -785,14 +785,14 @@ export function UnitDirectoryPanel({
                   <button
                     type="button"
                     onClick={() => openCreate('DON_VI')}
-                    className="px-2.5 py-1.5 rounded-md bg-white border border-[#C8DDF3] text-[#123B64] font-medium hover:bg-[#F5F8FC] cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-white border border-[#C8DDF3] text-[#123B64] font-medium hover:bg-[#F5F8FC] cursor-pointer"
                   >
                     + Tự khai xã/phường
                   </button>
                   <button
                     type="button"
                     onClick={() => openCreate('LIEN_DOI')}
-                    className="px-2.5 py-1.5 rounded-md bg-[#1976D2] text-white font-medium hover:bg-[#1565C0] cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-[#1976D2] text-white font-medium hover:bg-[#1565C0] cursor-pointer"
                   >
                     + Tự khai Liên đội
                   </button>
@@ -801,13 +801,13 @@ export function UnitDirectoryPanel({
             </div>
 
             {pendingTotal === 0 ? (
-              <div className="py-10 text-center text-xs text-[#647B92]">
+              <div className="py-10 text-center text-sm text-[#475B70]">
                 Hiện không có đơn vị xã/phường hay Liên đội phát sinh nào đang chờ duyệt.
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-[#F5F8FC] text-[#52667A] border-b border-[#DCE5F0]">
+                <table className="w-full text-sm">
+                  <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] border-b border-[#DCE5F0]">
                     <tr>
                       <th className="px-4 py-2.5 text-left font-semibold">Loại</th>
                       <th className="px-4 py-2.5 text-left font-semibold">Mã</th>
@@ -820,30 +820,30 @@ export function UnitDirectoryPanel({
                     {pendingWards.map((dv) => (
                       <tr key={dv.donViId}>
                         <td className="px-4 py-2.5 font-medium text-[#123B64]">Xã / Phường</td>
-                        <td className="px-4 py-2.5 font-mono text-[#647B92]">{dv.maDonVi}</td>
+                        <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{dv.maDonVi}</td>
                         <td className="px-4 py-2.5 font-medium text-[#12263A]">{dv.tenDonVi}</td>
-                        <td className="px-4 py-2.5 text-[#52667A]">{dv.ghiChu?.replace(PENDING_TAG, '').trim() || 'Chờ xác nhận TP'}</td>
+                        <td className="px-4 py-2.5 text-[#475B70]">{dv.ghiChu?.replace(PENDING_TAG, '').trim() || 'Chờ xác nhận TP'}</td>
                         <td className="px-4 py-2.5 text-right">
                           {!readOnly && isCity ? (
                             <button
                               type="button"
                               onClick={() => onApproveUnit('DON_VI', dv.donViId)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#24966B] text-white font-medium hover:bg-[#1E7E5A] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-[13px] rounded-md bg-[#1E7E5A] text-white font-medium hover:bg-[#166547] cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt kích hoạt
                             </button>
                           ) : (
-                            <span className="text-[#B45309]">{readOnly ? 'Chỉ xem' : 'Chờ TP duyệt'}</span>
+                            <span className="text-[13px] text-[#B45309]">{readOnly ? 'Chỉ xem' : 'Chờ TP duyệt'}</span>
                           )}
                         </td>
                       </tr>
                     ))}
                     {pendingSchools.map((l) => (
                       <tr key={l.lienDoiId}>
-                        <td className="px-4 py-2.5 font-medium text-[#24966B]">Liên đội</td>
-                        <td className="px-4 py-2.5 font-mono text-[#647B92]">{l.maLienDoi}</td>
+                        <td className="px-4 py-2.5 font-medium text-[#1B7A56]">Liên đội</td>
+                        <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{l.maLienDoi}</td>
                         <td className="px-4 py-2.5 font-medium text-[#12263A]">{l.tenLienDoi}</td>
-                        <td className="px-4 py-2.5 text-[#52667A]">
+                        <td className="px-4 py-2.5 text-[#475B70]">
                           {donViMap[l.donViId] || l.donViId} · {l.capHoc}
                           {l.giaoVienTPT ? ` · TPT: ${l.giaoVienTPT}` : ''}
                         </td>
@@ -852,12 +852,12 @@ export function UnitDirectoryPanel({
                             <button
                               type="button"
                               onClick={() => onApproveUnit('LIEN_DOI', l.lienDoiId)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#24966B] text-white font-medium hover:bg-[#1E7E5A] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-[13px] rounded-md bg-[#1E7E5A] text-white font-medium hover:bg-[#166547] cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt kích hoạt
                             </button>
                           ) : (
-                            <span className="text-[#B45309]">{readOnly ? 'Chỉ xem' : 'Chờ TP duyệt'}</span>
+                            <span className="text-[13px] text-[#B45309]">{readOnly ? 'Chỉ xem' : 'Chờ TP duyệt'}</span>
                           )}
                         </td>
                       </tr>
@@ -882,8 +882,8 @@ export function UnitDirectoryPanel({
             <button
               type="button"
               onClick={() => setCreateKind('LIEN_DOI')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
-                createKind === 'LIEN_DOI' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#52667A]'
+              className={`px-3 py-1.5 text-[13px] font-medium rounded-md cursor-pointer ${
+                createKind === 'LIEN_DOI' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#475B70]'
               }`}
             >
               Liên đội phát sinh
@@ -891,15 +891,15 @@ export function UnitDirectoryPanel({
             <button
               type="button"
               onClick={() => setCreateKind('DON_VI')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
-                createKind === 'DON_VI' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#52667A]'
+              className={`px-3 py-1.5 text-[13px] font-medium rounded-md cursor-pointer ${
+                createKind === 'DON_VI' ? 'bg-white text-[#123B64] shadow-sm' : 'text-[#475B70]'
               }`}
             >
               Xã / phường phát sinh
             </button>
           </div>
 
-          <div className="text-xs text-[#52667A] bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg px-3 py-2">
+          <div className="text-[13px] text-[#475B70] bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg px-3 py-2 leading-relaxed">
             {isCity
               ? 'Tài khoản cấp thành phố thêm mới sẽ kích hoạt ACTIVE ngay trong danh mục chính thức.'
               : 'Đơn vị cơ sở tự khai sẽ được lưu ở trạng thái CHỜ DUYỆT để Hội đồng Đội TP kiểm tra trước khi tính vào mẫu số 1.1.'}
@@ -908,41 +908,41 @@ export function UnitDirectoryPanel({
           {createKind === 'DON_VI' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Mã xã/phường (tự sinh nếu trống)</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Mã xã/phường (tự sinh nếu trống)</label>
                 <input className={inputCls} value={dvForm.maDonVi} onChange={(e) => setDvForm({ ...dvForm, maDonVi: e.target.value })} placeholder="VD: XP-MOI01" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Loại đơn vị *</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Loại đơn vị *</label>
                 <select className={inputCls} value={dvForm.loaiDonVi} onChange={(e) => setDvForm({ ...dvForm, loaiDonVi: e.target.value as 'PHUONG' | 'XA' })}>
                   <option value="PHUONG">Phường</option>
                   <option value="XA">Xã</option>
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Tên xã / phường *</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Tên xã / phường *</label>
                 <input className={inputCls} required value={dvForm.tenDonVi} onChange={(e) => setDvForm({ ...dvForm, tenDonVi: e.target.value })} placeholder="VD: Phường / Xã mới thành lập" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Người phụ trách</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Người phụ trách</label>
                 <input className={inputCls} value={dvForm.nguoiPhuTrach} onChange={(e) => setDvForm({ ...dvForm, nguoiPhuTrach: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Email liên hệ</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Email liên hệ</label>
                 <input className={inputCls} type="email" value={dvForm.emailLienHe} onChange={(e) => setDvForm({ ...dvForm, emailLienHe: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Số Liên đội kế hoạch</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Số Liên đội kế hoạch</label>
                 <input className={inputCls} type="number" min={0} value={dvForm.soLienDoiKeHoach} onChange={(e) => setDvForm({ ...dvForm, soLienDoiKeHoach: Number(e.target.value) })} />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Ghi chú / căn cứ phát sinh</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Ghi chú / căn cứ phát sinh</label>
                 <textarea className={inputCls} rows={2} value={dvForm.ghiChu} onChange={(e) => setDvForm({ ...dvForm, ghiChu: e.target.value })} placeholder="VD: Đơn vị thành lập mới theo quyết định..." />
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Thuộc xã / phường *</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Thuộc xã / phường *</label>
                 <select className={inputCls} required value={ldForm.donViId} onChange={(e) => setLdForm({ ...ldForm, donViId: e.target.value })}>
                   <option value="">-- Chọn xã / phường --</option>
                   {wards.map((d) => (
@@ -953,11 +953,11 @@ export function UnitDirectoryPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Mã Liên đội (tự sinh nếu trống)</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Mã Liên đội (tự sinh nếu trống)</label>
                 <input className={inputCls} value={ldForm.maLienDoi} onChange={(e) => setLdForm({ ...ldForm, maLienDoi: e.target.value })} placeholder="VD: LD-MOI01" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Cấp học *</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Cấp học *</label>
                 <select className={inputCls} value={ldForm.capHoc} onChange={(e) => setLdForm({ ...ldForm, capHoc: e.target.value as 'TIEU_HOC' | 'THCS' | 'LIEN_CAP' })}>
                   <option value="TIEU_HOC">Tiểu học</option>
                   <option value="THCS">THCS</option>
@@ -965,37 +965,37 @@ export function UnitDirectoryPanel({
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Tên Liên đội *</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Tên Liên đội *</label>
                 <input className={inputCls} required value={ldForm.tenLienDoi} onChange={(e) => setLdForm({ ...ldForm, tenLienDoi: e.target.value })} placeholder="VD: Liên đội Trường TH ..." />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Tên trường đầy đủ</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Tên trường đầy đủ</label>
                 <input className={inputCls} value={ldForm.tenTruong} onChange={(e) => setLdForm({ ...ldForm, tenTruong: e.target.value })} placeholder="Để trống nếu giống tên Liên đội" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Giáo viên TPT Đội</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Giáo viên TPT Đội</label>
                 <input className={inputCls} value={ldForm.giaoVienTPT} onChange={(e) => setLdForm({ ...ldForm, giaoVienTPT: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Email Google GV TPT</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Email Google GV TPT</label>
                 <input className={inputCls} type="email" value={ldForm.emailTPT} onChange={(e) => setLdForm({ ...ldForm, emailTPT: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Tổng số thiếu nhi (nếu có)</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Tổng số thiếu nhi (nếu có)</label>
                 <input className={inputCls} type="number" min={0} value={ldForm.tongSoThieuNhi} onChange={(e) => setLdForm({ ...ldForm, tongSoThieuNhi: Number(e.target.value) })} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#52667A] mb-1">Số Chi đội</label>
+                <label className="block text-[13px] font-medium text-[#475B70] mb-1">Số Chi đội</label>
                 <input className={inputCls} type="number" min={0} value={ldForm.soChiDoi} onChange={(e) => setLdForm({ ...ldForm, soChiDoi: Number(e.target.value) })} />
               </div>
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[#EEF3F8]">
-            <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 text-xs font-medium text-[#52667A] bg-white border border-[#DCE5F0] rounded-lg cursor-pointer">
+            <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 text-[13px] font-medium text-[#475B70] bg-white border border-[#DCE5F0] rounded-lg cursor-pointer">
               Hủy
             </button>
-            <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer">
+            <button type="submit" className="px-4 py-2 text-[13px] font-medium text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer">
               {isCity ? 'Lưu & kích hoạt ngay' : 'Gửi tự khai báo phát sinh'}
             </button>
           </div>
@@ -1009,16 +1009,16 @@ export function UnitDirectoryPanel({
         title="Nhập danh sách 103 xã/phường & 239 Liên đội từ Excel/CSV"
         maxWidth="max-w-4xl"
       >
-        <div className="space-y-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-3 text-[#123B64]">
+        <div className="space-y-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-3 text-[13px] text-[#123B64]">
             <span>
               Tải tệp mẫu CSV hoặc chọn thẳng tệp <strong>.xlsx / .csv</strong> có cột <code>tenDonVi</code> (xã/phường) và <code>tenLienDoi</code> (Liên đội). Có thể dán trực tiếp từ Excel ở ô dưới.
             </span>
             <div className="flex gap-2">
-              <button type="button" onClick={handleDownloadTemplate} className="px-3 py-1.5 bg-white border border-[#C8DDF3] rounded-md font-medium cursor-pointer">
+              <button type="button" onClick={handleDownloadTemplate} className="px-3 py-1.5 text-[13px] bg-white border border-[#C8DDF3] rounded-md font-medium cursor-pointer">
                 Tải file mẫu CSV
               </button>
-              <button type="button" onClick={() => fileRef.current?.click()} className="px-3 py-1.5 bg-[#1976D2] text-white rounded-md font-medium cursor-pointer">
+              <button type="button" onClick={() => fileRef.current?.click()} className="px-3 py-1.5 text-[13px] bg-[#1976D2] text-white rounded-md font-medium cursor-pointer">
                 Chọn tệp .xlsx / .csv
               </button>
               <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
@@ -1026,7 +1026,7 @@ export function UnitDirectoryPanel({
           </div>
 
           <div>
-            <label className="block font-medium text-[#52667A] mb-1">Hoặc dán trực tiếp từ Excel / Google Sheets (cột cách bằng Tab hoặc dấu phẩy)</label>
+            <label className="block text-[13px] font-medium text-[#475B70] mb-1">Hoặc dán trực tiếp từ Excel / Google Sheets (cột cách bằng Tab hoặc dấu phẩy)</label>
             <textarea
               className={`${inputCls} font-mono`}
               rows={5}
@@ -1034,25 +1034,25 @@ export function UnitDirectoryPanel({
               onChange={(e) => setPasteText(e.target.value)}
               placeholder={'maDonVi\ttenDonVi\ttenLienDoi\ttenTruong\tcapHoc\tgiaoVienTPT\temailTPT\ttongSoThieuNhi'}
             />
-            <button type="button" onClick={handleParsePaste} className="mt-2 px-3 py-1.5 bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] text-[#123B64] rounded-md font-medium cursor-pointer">
+            <button type="button" onClick={handleParsePaste} className="mt-2 px-3 py-1.5 text-[13px] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] text-[#123B64] rounded-md font-medium cursor-pointer">
               Xem trước dữ liệu dán
             </button>
           </div>
 
           {previewRows.length > 0 && (
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[#123B64] font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#123B64] font-medium">
                 <span>
                   Xem trước: <strong>{previewRows.length}</strong> Liên đội thuộc <strong>{previewWardCount}</strong> xã/phường
                 </span>
-                <label className="inline-flex items-center gap-2 text-[#52667A] font-normal cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-[#475B70] font-normal cursor-pointer">
                   <input type="checkbox" checked={replaceDemo} onChange={(e) => setReplaceDemo(e.target.checked)} />
                   Thay thế toàn bộ danh mục đơn vị mẫu hiện tại (chỉ giữ DV-TPCT)
                 </label>
               </div>
               <div className="max-h-56 overflow-auto border border-[#DCE5F0] rounded-lg">
-                <table className="w-full text-[11px]">
-                  <thead className="bg-[#F5F8FC] text-[#52667A] sticky top-0">
+                <table className="w-full text-[13px]">
+                  <thead className="bg-[#F5F8FC] text-[#475B70] sticky top-0">
                     <tr>
                       <th className="px-3 py-2 text-left">STT</th>
                       <th className="px-3 py-2 text-left">Xã / Phường</th>
@@ -1064,7 +1064,7 @@ export function UnitDirectoryPanel({
                   <tbody className="divide-y divide-[#EEF3F8]">
                     {previewRows.slice(0, 50).map((r, i) => (
                       <tr key={`${r.maLienDoi}-${i}`}>
-                        <td className="px-3 py-1.5 font-mono text-[#647B92]">{i + 1}</td>
+                        <td className="px-3 py-1.5 font-mono text-[#576B80]">{i + 1}</td>
                         <td className="px-3 py-1.5">{r.tenDonVi}</td>
                         <td className="px-3 py-1.5 font-medium">{r.tenLienDoi}</td>
                         <td className="px-3 py-1.5 text-center">{r.capHoc}</td>
@@ -1075,13 +1075,13 @@ export function UnitDirectoryPanel({
                 </table>
               </div>
               {previewRows.length > 50 && (
-                <div className="text-[11px] text-[#647B92]">Đang hiển thị 50/{previewRows.length} dòng đầu tiên.</div>
+                <div className="text-xs text-[#576B80]">Đang hiển thị 50/{previewRows.length} dòng đầu tiên.</div>
               )}
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[#EEF3F8]">
-            <button type="button" onClick={() => setImportOpen(false)} className="px-4 py-2 text-xs font-medium text-[#52667A] bg-white border border-[#DCE5F0] rounded-lg cursor-pointer">
+            <button type="button" onClick={() => setImportOpen(false)} className="px-4 py-2 text-[13px] font-medium text-[#475B70] bg-white border border-[#DCE5F0] rounded-lg cursor-pointer">
               Hủy
             </button>
             <button
@@ -1093,7 +1093,7 @@ export function UnitDirectoryPanel({
                 setPreviewRows([]);
                 setPasteText('');
               }}
-              className="px-4 py-2 text-xs font-medium text-white bg-[#24966B] hover:bg-[#1E7E5A] disabled:opacity-50 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] font-medium text-white bg-[#1E7E5A] hover:bg-[#166547] disabled:opacity-50 rounded-lg cursor-pointer"
             >
               Nạp {previewRows.length} Liên đội vào danh mục
             </button>

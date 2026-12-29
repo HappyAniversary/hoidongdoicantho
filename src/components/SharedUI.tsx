@@ -5,15 +5,15 @@ import { WorkflowStatus } from '../types/schema';
 
 export function WorkflowStatusText({ status }: { status: WorkflowStatus }) {
   const styles: Record<WorkflowStatus, string> = {
-    DRAFT: 'text-[#52667A]',
-    SUBMITTED: 'text-[#1976D2]',
+    DRAFT: 'text-[#475B70]',
+    SUBMITTED: 'text-[#1565C0]',
     UNDER_REVIEW: 'text-[#123B64]',
     NEED_REVISION: 'text-[#B45309]',
-    APPROVED: 'text-[#24966B]',
+    APPROVED: 'text-[#1B7A56]',
     LOCKED: 'text-[#123B64] font-semibold',
   };
   return (
-    <span className={`text-xs font-medium whitespace-nowrap ${styles[status] || 'text-[#52667A]'}`}>
+    <span className={`text-[13px] font-medium whitespace-nowrap ${styles[status] || 'text-[#475B70]'}`}>
       {WORKFLOW_STATUS_LABELS[status] || status}
     </span>
   );
@@ -32,18 +32,18 @@ export function KpiMetric({
 }) {
   const valueColor = {
     navy: 'text-[#123B64]',
-    blue: 'text-[#1976D2]',
-    green: 'text-[#24966B]',
-    gold: 'text-[#A6781E]',
+    blue: 'text-[#1565C0]',
+    green: 'text-[#1B7A56]',
+    gold: 'text-[#8A5A00]',
   }[tone];
 
   return (
     <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 flex flex-col gap-1.5">
-      <div className="text-xs font-medium text-[#52667A]">{label}</div>
+      <div className="text-[13px] font-medium text-[#475B70]">{label}</div>
       <div className={`text-2xl lg:text-[28px] font-bold tracking-tight tabular-nums leading-tight ${valueColor}`}>
         {value}
       </div>
-      {sub && <div className="text-xs text-[#647B92]">{sub}</div>}
+      {sub && <div className="text-[13px] text-[#576B80]">{sub}</div>}
     </div>
   );
 }
@@ -74,17 +74,17 @@ export function Modal({
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#DCE5F0]">
           <div className="min-w-0">
             <h3 className="text-lg font-semibold text-[#123B64]">{title}</h3>
-            {subtitle && <p className="text-xs text-[#52667A] mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-[13px] text-[#475B70] mt-0.5 leading-relaxed">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-[#52667A] hover:text-[#123B64] hover:bg-[#EAF3FC] rounded-md transition-colors cursor-pointer"
+            className="p-1.5 text-[#475B70] hover:text-[#123B64] hover:bg-[#EAF3FC] rounded-md transition-colors cursor-pointer"
             aria-label="Đóng"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-6 overflow-y-auto text-sm text-[#12263A]">{children}</div>
       </div>
     </div>
   );
@@ -119,7 +119,7 @@ export function FeedbackBanner({
         <Icon className="w-4 h-4 shrink-0 mt-0.5" />
         <span>{feedback.message}</span>
       </div>
-      <button onClick={onDismiss} className="opacity-70 hover:opacity-100 cursor-pointer" aria-label="Đóng thông báo">
+      <button onClick={onDismiss} className="opacity-80 hover:opacity-100 cursor-pointer" aria-label="Đóng thông báo">
         <X className="w-4 h-4" />
       </button>
     </div>
@@ -137,8 +137,8 @@ export function EmptyState({
 }) {
   return (
     <div className="py-12 px-6 text-center bg-white border border-dashed border-[#C5D3E2] rounded-lg">
-      <div className="text-sm font-semibold text-[#123B64]">{title}</div>
-      <p className="text-xs text-[#52667A] mt-1 max-w-md mx-auto">{description}</p>
+      <div className="text-base font-semibold text-[#123B64]">{title}</div>
+      <p className="text-sm text-[#475B70] mt-1 max-w-md mx-auto leading-relaxed">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

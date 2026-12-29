@@ -179,7 +179,7 @@ export function DashboardsView({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h2 className="text-xl lg:text-2xl font-bold text-[#123B64] tracking-tight">{heading}</h2>
-          <p className="text-sm text-[#52667A] mt-1">{subtitle}</p>
+          <p className="text-sm text-[#475B70] mt-1">{subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -221,13 +221,13 @@ export function DashboardsView({
       </div>
 
       {/* Transparency notice */}
-      <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#123B64]">
+      <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px] text-[#123B64]">
         <span>
           <strong>Lưu ý minh bạch dữ liệu:</strong> Môi trường xem trước sử dụng dữ liệu giả lập kiểm thử (không chứa thông tin trẻ em thật). Ngưỡng xếp loại thi đua chưa được áp dụng do chờ Hội đồng Đội thành phố cung cấp.
         </span>
         <button
           onClick={() => onNavigate('apps-script')}
-          className="font-semibold text-[#1976D2] hover:underline whitespace-nowrap shrink-0 cursor-pointer text-left"
+          className="font-semibold text-[#1565C0] hover:underline whitespace-nowrap shrink-0 cursor-pointer text-left"
         >
           Xem danh sách chờ xác nhận
         </button>
@@ -267,9 +267,9 @@ export function DashboardsView({
           <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
             <div>
               <h3 className="text-base font-semibold text-[#123B64]">Tiến độ 08 chỉ số đánh giá (tổng 100 điểm)</h3>
-              <p className="text-xs text-[#52667A]">Tính gộp tổng tử số ÷ tổng mẫu số toàn phạm vi (không trung bình cộng Liên đội)</p>
+              <p className="text-[13px] text-[#475B70]">Tính gộp tổng tử số ÷ tổng mẫu số toàn phạm vi (không trung bình cộng Liên đội)</p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-[#52667A]">Chế độ: Tính thử (DRY_RUN)</span>
+            <span className="text-xs font-mono tabular-nums text-[#475B70]">Chế độ: Tính thử (DRY_RUN)</span>
           </div>
           <div className="flex-1 flex items-end">
             <IndicatorBarChart indicators={score.indicators} />
@@ -279,7 +279,7 @@ export function DashboardsView({
         <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 flex flex-col">
           <div className="mb-4">
             <h3 className="text-base font-semibold text-[#123B64]">Phân bổ trạng thái báo cáo</h3>
-            <p className="text-xs text-[#52667A]">Quy trình 06 trạng thái từ nháp đến khóa số liệu</p>
+            <p className="text-[13px] text-[#475B70]">Quy trình 06 trạng thái từ nháp đến khóa số liệu</p>
           </div>
           <div className="flex-1 flex items-center">
             <WorkflowDonutChart counts={statusCounts} />
@@ -293,18 +293,18 @@ export function DashboardsView({
           <div className="px-5 py-4 border-b border-[#DCE5F0] flex items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-[#123B64]">Tiến độ Liên đội trong phạm vi</h3>
-              <p className="text-xs text-[#52667A]">Hiển thị trạng thái báo cáo Tổ chức Đội kỳ HK I</p>
+              <p className="text-[13px] text-[#475B70]">Hiển thị trạng thái báo cáo Tổ chức Đội kỳ HK I</p>
             </div>
             <button
               onClick={() => onNavigate('to-chuc-doi')}
-              className="text-xs font-medium text-[#1976D2] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-[13px] font-medium text-[#1565C0] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               Mở phân hệ nhập liệu
             </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#F5F8FC] text-[#52667A] text-xs font-semibold">
+              <thead className="bg-[#F5F8FC] text-[#475B70] text-[13px] font-semibold">
                 <tr>
                   <th className="text-left px-4 py-3">Liên đội</th>
                   <th className="text-left px-4 py-3">Xã / Phường</th>
@@ -321,22 +321,22 @@ export function DashboardsView({
                     <tr key={ld.lienDoiId} className="hover:bg-[#F8FBFF]">
                       <td className="px-4 py-3">
                         <div className="font-medium text-[#12263A]">{ld.tenLienDoi}</div>
-                        <div className="text-xs text-[#647B92] font-mono">{ld.maLienDoi} · {ld.giaoVienTPT}</div>
+                        <div className="text-xs text-[#576B80] font-mono mt-0.5">{ld.maLienDoi} · {ld.giaoVienTPT}</div>
                       </td>
-                      <td className="px-4 py-3 text-[#52667A] whitespace-nowrap">{dv?.tenDonVi || '—'}</td>
+                      <td className="px-4 py-3 text-[#475B70] whitespace-nowrap">{dv?.tenDonVi || '—'}</td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums">{ld.tongSoThieuNhi.toLocaleString('vi-VN')}</td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums">
                         {tc ? `${tc.soChiDoiManh}/${tc.soChiDoi}` : 'Chưa cập nhật'}
                       </td>
                       <td className="px-4 py-3">
-                        {tc ? <WorkflowStatusText status={tc.status} /> : <span className="text-xs text-[#B45309]">Chưa cập nhật</span>}
+                        {tc ? <WorkflowStatusText status={tc.status} /> : <span className="text-[13px] text-[#B45309]">Chưa cập nhật</span>}
                       </td>
                     </tr>
                   );
                 })}
                 {scopedLienDois.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#52667A]">
+                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-[#475B70]">
                       Không có Liên đội nào thuộc phạm vi tài khoản hiện tại.
                     </td>
                   </tr>
@@ -348,7 +348,7 @@ export function DashboardsView({
 
         <div className="bg-white border border-[#DCE5F0] rounded-lg p-5 flex flex-col">
           <h3 className="text-base font-semibold text-[#123B64] mb-1">Cần đôn đốc & lưu ý</h3>
-          <p className="text-xs text-[#52667A] mb-4">Không có dữ liệu không đồng nghĩa với không thực hiện</p>
+          <p className="text-[13px] text-[#475B70] mb-4">Không có dữ liệu không đồng nghĩa với không thực hiện</p>
 
           <div className="space-y-3 flex-1">
             {missingDataLDs.length > 0 ? (
@@ -359,8 +359,8 @@ export function DashboardsView({
                     <div className="flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#92400E]">{ld.tenLienDoi}</div>
-                        <div className="text-xs text-[#78350F] mt-0.5">
+                        <div className="text-[13px] font-semibold text-[#92400E]">{ld.tenLienDoi}</div>
+                        <div className="text-[13px] text-[#78350F] mt-0.5">
                           {tc?.status === 'NEED_REVISION'
                             ? `Yêu cầu bổ sung: ${tc.reviewNote || 'Cần chỉnh sửa theo nhận xét cấp trên.'}`
                             : tc?.status === 'DRAFT'
@@ -373,7 +373,7 @@ export function DashboardsView({
                 );
               })
             ) : (
-              <div className="p-3 bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg flex items-start gap-2 text-xs text-[#065F46]">
+              <div className="p-3 bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg flex items-start gap-2 text-[13px] text-[#065F46]">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>Tất cả Liên đội trong phạm vi đã gửi báo cáo Tổ chức Đội kỳ HK I.</span>
               </div>
@@ -382,7 +382,7 @@ export function DashboardsView({
             <div className="pt-3 border-t border-[#EAF0F7] space-y-2">
               <button
                 onClick={() => onNavigate('reports')}
-                className="w-full inline-flex items-center justify-between px-3 py-2 text-xs font-medium text-[#123B64] bg-[#F5F8FC] hover:bg-[#EAF3FC] rounded-lg border border-[#DCE5F0] transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-between px-3 py-2 text-[13px] font-medium text-[#123B64] bg-[#F5F8FC] hover:bg-[#EAF3FC] rounded-lg border border-[#DCE5F0] transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2">
                   <FileText className="w-4 h-4 text-[#1976D2]" /> Tạo báo cáo sơ kết / tổng kết
@@ -391,7 +391,7 @@ export function DashboardsView({
               </button>
               <button
                 onClick={() => onNavigate('san-choi')}
-                className="w-full inline-flex items-center justify-between px-3 py-2 text-xs font-medium text-[#123B64] bg-[#F5F8FC] hover:bg-[#EAF3FC] rounded-lg border border-[#DCE5F0] transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-between px-3 py-2 text-[13px] font-medium text-[#123B64] bg-[#F5F8FC] hover:bg-[#EAF3FC] rounded-lg border border-[#DCE5F0] transition-colors cursor-pointer"
               >
                 <span>Kiểm tra lọc trùng sân chơi TW (2.2)</span>
                 <ArrowRight className="w-3.5 h-3.5" />

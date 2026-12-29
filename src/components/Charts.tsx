@@ -25,7 +25,7 @@ export function IndicatorBarChart({ indicators }: { indicators: IndicatorScoreSu
                 className="flex-1 flex flex-col items-center justify-end gap-1.5 group"
                 title={`Chỉ số ${ind.indicatorCode}: ${ind.indicatorName}\nĐạt ${ind.achievedPoints} / ${ind.applicableMaxPoints} điểm (${pct}%)`}
               >
-                <span className="text-[11px] font-mono tabular-nums text-[#123B64] font-semibold">
+                <span className="text-xs font-mono tabular-nums text-[#123B64] font-semibold">
                   {ind.achievedPoints.toFixed(1)}
                 </span>
                 <div className="w-full max-w-[46px] relative flex items-end justify-center">
@@ -41,17 +41,17 @@ export function IndicatorBarChart({ indicators }: { indicators: IndicatorScoreSu
                     />
                   </div>
                 </div>
-                <span className="text-[11px] font-medium text-[#52667A] whitespace-nowrap tabular-nums">
+                <span className="text-xs font-semibold text-[#475B70] whitespace-nowrap tabular-nums">
                   CS {ind.indicatorCode}
                 </span>
-                <span className="text-[10px] font-mono tabular-nums text-[#7C91A6]">
+                <span className="text-xs font-mono tabular-nums text-[#576B80]">
                   /{ind.applicableMaxPoints}
                 </span>
               </div>
             );
           })}
         </div>
-        <div className="border-t border-[#DCE5F0] pt-3 mt-1 flex flex-wrap items-center justify-between gap-3 text-xs text-[#52667A]">
+        <div className="border-t border-[#DCE5F0] pt-3 mt-1 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#475B70]">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 bg-[#24966B] rounded-xs inline-block" /> Đạt từ 85% mức áp dụng
@@ -112,7 +112,7 @@ export function WorkflowDonutChart({
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className="text-2xl font-bold tabular-nums text-[#123B64]">{total}</span>
-          <span className="text-[11px] text-[#52667A]">hồ sơ báo cáo</span>
+          <span className="text-xs text-[#475B70]">hồ sơ báo cáo</span>
         </div>
       </div>
       <div className="flex-1 w-full space-y-2">
@@ -124,7 +124,7 @@ export function WorkflowDonutChart({
                 <span className="w-2.5 h-2.5 rounded-xs shrink-0" style={{ backgroundColor: item.color }} />
                 <span className="text-[#12263A] truncate">{item.label}</span>
               </div>
-              <span className="font-mono tabular-nums text-xs text-[#52667A] whitespace-nowrap">
+              <span className="font-mono tabular-nums text-[13px] text-[#475B70] whitespace-nowrap">
                 <strong className="text-[#12263A]">{item.value}</strong> · {pct}%
               </span>
             </div>

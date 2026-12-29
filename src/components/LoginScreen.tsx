@@ -143,7 +143,7 @@ export function LoginScreen({
               <div className="text-sm font-bold text-[#123B64] leading-tight">
                 Công tác Đội TP Cần Thơ
               </div>
-              <div className="text-xs text-[#52667A] tabular-nums">
+              <div className="text-[13px] text-[#475B70] tabular-nums">
                 Năm học {schoolYear} · {totalWards} xã, phường · {totalSchools} Liên đội
               </div>
             </div>
@@ -154,7 +154,7 @@ export function LoginScreen({
             <h2 className="text-[28px] font-bold tracking-tight text-[#123B64] leading-tight">
               Đăng nhập hệ thống
             </h2>
-            <p className="text-[14px] text-[#52667A] leading-relaxed">
+            <p className="text-[14px] text-[#475B70] leading-relaxed">
               Sử dụng tên tài khoản và mật khẩu đã được cấp để truy cập dữ liệu và nhập báo cáo của đơn vị.
             </p>
           </div>
@@ -179,13 +179,13 @@ export function LoginScreen({
             <div className="space-y-1.5">
               <label
                 htmlFor="login-username"
-                className="block text-[13px] font-semibold text-[#12263A]"
+                className="block text-[14px] font-semibold text-[#12263A]"
               >
                 Tên tài khoản hoặc email
               </label>
               <div className="relative">
                 <User
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52667A]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#475B70]"
                   aria-hidden="true"
                 />
                 <input
@@ -201,7 +201,7 @@ export function LoginScreen({
                     if (errorMessage) onClearError();
                   }}
                   placeholder="Ví dụ: nk-thninhkieu"
-                  className="w-full h-11 pl-10 pr-3.5 text-[14px] text-[#12263A] placeholder:text-[#8699AC] bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg transition-colors focus:bg-white focus:border-[#1976D2] focus:outline-none focus:ring-2 focus:ring-[#1976D2]/20 disabled:opacity-60"
+                  className="w-full h-11 pl-10 pr-3.5 text-[14px] text-[#12263A] placeholder:text-[#576B80] bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg transition-colors focus:bg-white focus:border-[#1976D2] focus:outline-none focus:ring-2 focus:ring-[#1976D2]/20 disabled:opacity-60"
                 />
               </div>
             </div>
@@ -209,13 +209,13 @@ export function LoginScreen({
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password"
-                className="block text-[13px] font-semibold text-[#12263A]"
+                className="block text-[14px] font-semibold text-[#12263A]"
               >
                 Mật khẩu
               </label>
               <div className="relative">
                 <Lock
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52667A]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#475B70]"
                   aria-hidden="true"
                 />
                 <input
@@ -230,13 +230,13 @@ export function LoginScreen({
                     if (errorMessage) onClearError();
                   }}
                   placeholder="Nhập mật khẩu"
-                  className="w-full h-11 pl-10 pr-11 text-[14px] text-[#12263A] placeholder:text-[#8699AC] bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg transition-colors focus:bg-white focus:border-[#1976D2] focus:outline-none focus:ring-2 focus:ring-[#1976D2]/20 disabled:opacity-60"
+                  className="w-full h-11 pl-10 pr-11 text-[14px] text-[#12263A] placeholder:text-[#576B80] bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg transition-colors focus:bg-white focus:border-[#1976D2] focus:outline-none focus:ring-2 focus:ring-[#1976D2]/20 disabled:opacity-60"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#52667A] hover:text-[#123B64] hover:bg-[#EAF3FC] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1976D2]"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#475B70] hover:text-[#123B64] hover:bg-[#EAF3FC] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1976D2]"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -248,7 +248,7 @@ export function LoginScreen({
             </div>
 
             <div className="flex items-center justify-between pt-0.5">
-              <label className="inline-flex items-center gap-2 text-[13px] text-[#52667A] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-[13px] text-[#475B70] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={remember}
@@ -273,13 +273,13 @@ export function LoginScreen({
             <div className="space-y-3">
               <div className="relative flex items-center justify-center">
                 <div className="w-full border-t border-[#DCE5F0]" />
-                <span className="absolute bg-white px-3 text-[12px] text-[#52667A]">hoặc</span>
+                <span className="absolute bg-white px-3 text-[13px] text-[#475B70]">hoặc</span>
               </div>
               <button
                 type="button"
                 disabled={Boolean(googleLoading)}
                 onClick={onGoogleSignIn}
-                className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border border-[#DCE5F0] bg-white hover:bg-[#F5F8FC] text-[#123B64] text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg border border-[#DCE5F0] bg-white hover:bg-[#F5F8FC] text-[#123B64] text-[14px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -293,12 +293,12 @@ export function LoginScreen({
           )}
 
           {/* Hướng dẫn ngắn gọn, không lộ mật khẩu */}
-          <div className="pt-6 border-t border-[#DCE5F0] space-y-2 text-[13px] text-[#52667A] leading-relaxed">
+          <div className="pt-6 border-t border-[#DCE5F0] space-y-2 text-[13px] text-[#475B70] leading-relaxed">
             <p>
               <strong className="font-semibold text-[#12263A]">Tài khoản Liên đội:</strong>{' '}
               viết liền không dấu theo cấu trúc{' '}
-              <span className="font-mono text-[12px] text-[#123B64]">mã-địa-phương-tên-trường</span>{' '}
-              (ví dụ: <span className="font-mono text-[12px] text-[#123B64]">nk-thninhkieu</span>).
+              <span className="font-mono text-[13px] text-[#123B64]">mã-địa-phương-tên-trường</span>{' '}
+              (ví dụ: <span className="font-mono text-[13px] text-[#123B64]">nk-thninhkieu</span>).
             </p>
             <p>
               Chỉ khi tài khoản Liên đội đăng nhập mới có quyền điền và cập nhật số liệu của đúng Liên đội mình. Cần hỗ trợ cấp lại mật khẩu, vui lòng liên hệ Hội đồng Đội TP Cần Thơ.

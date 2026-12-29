@@ -126,10 +126,10 @@ function IndicatorCompletionChart({ report }: { report: StructuredReportData }) 
   return (
     <div className="border border-[#DCE5F0] rounded-lg bg-[#FBFDFF] p-4 print-avoid-break">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="text-xs font-semibold text-[#123B64]">
+        <div className="text-[13px] font-semibold text-[#123B64]">
           Biểu đồ tỷ lệ hoàn thành 08 chỉ số (% trên điểm tối đa áp dụng)
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#52667A]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475B70]">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-xs bg-[#24966B] inline-block" /> ≥ 80%
           </span>
@@ -160,9 +160,9 @@ function IndicatorCompletionChart({ report }: { report: StructuredReportData }) 
             <div
               key={ind.indicatorCode}
               role="listitem"
-              className="grid grid-cols-1 sm:grid-cols-[minmax(220px,320px)_minmax(0,1fr)_128px] items-center gap-1.5 sm:gap-3"
+              className="grid grid-cols-1 sm:grid-cols-[minmax(220px,330px)_minmax(0,1fr)_136px] items-center gap-1.5 sm:gap-3"
             >
-              <div className="min-w-0 flex items-baseline gap-1.5 text-xs leading-snug">
+              <div className="min-w-0 flex items-baseline gap-1.5 text-[13px] leading-snug">
                 <span className="font-mono font-bold text-[#123B64] shrink-0">
                   CS {ind.indicatorCode}
                 </span>
@@ -180,9 +180,9 @@ function IndicatorCompletionChart({ report }: { report: StructuredReportData }) 
                 )}
               </div>
 
-              <div className="text-right font-mono tabular-nums text-xs text-[#123B64] font-semibold whitespace-nowrap">
+              <div className="text-right font-mono tabular-nums text-[13px] text-[#123B64] font-semibold whitespace-nowrap">
                 {pct.toFixed(1)}%{' '}
-                <span className="font-normal text-[#647B92]">
+                <span className="font-normal text-[#576B80]">
                   ({ind.achievedPoints.toFixed(1)}/{ind.applicableMaxPoints})
                 </span>
               </div>
@@ -359,7 +359,7 @@ function SubUnitComparisonSection({
           <h4 className="text-sm font-bold text-[#123B64] uppercase">
             Phụ lục đối chiếu kết quả theo đơn vị {unitNoun} ({rows.length} đơn vị)
           </h4>
-          <p className="text-xs text-[#52667A] mt-0.5 no-print">
+          <p className="text-[13px] text-[#475B70] mt-0.5 no-print">
             Tổng hợp phân bố điểm quy đổi thang 100 và tiến độ hoàn thiện dữ liệu của từng {unitNoun}.
           </p>
         </div>
@@ -369,8 +369,8 @@ function SubUnitComparisonSection({
           <button
             type="button"
             onClick={() => setDisplayMode('BOTH')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
-              displayMode === 'BOTH' ? 'bg-[#123B64] text-white' : 'text-[#52667A] hover:text-[#123B64]'
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium rounded-md cursor-pointer ${
+              displayMode === 'BOTH' ? 'bg-[#123B64] text-white' : 'text-[#475B70] hover:text-[#123B64]'
             }`}
           >
             Tổng hợp
@@ -378,8 +378,8 @@ function SubUnitComparisonSection({
           <button
             type="button"
             onClick={() => setDisplayMode('TABLE_ONLY')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
-              displayMode === 'TABLE_ONLY' ? 'bg-[#123B64] text-white' : 'text-[#52667A] hover:text-[#123B64]'
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium rounded-md cursor-pointer ${
+              displayMode === 'TABLE_ONLY' ? 'bg-[#123B64] text-white' : 'text-[#475B70] hover:text-[#123B64]'
             }`}
           >
             <Table2 className="w-3.5 h-3.5" /> Bảng
@@ -387,8 +387,8 @@ function SubUnitComparisonSection({
           <button
             type="button"
             onClick={() => setDisplayMode('CHART_ONLY')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
-              displayMode === 'CHART_ONLY' ? 'bg-[#123B64] text-white' : 'text-[#52667A] hover:text-[#123B64]'
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium rounded-md cursor-pointer ${
+              displayMode === 'CHART_ONLY' ? 'bg-[#123B64] text-white' : 'text-[#475B70] hover:text-[#123B64]'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" /> Biểu đồ
@@ -399,34 +399,34 @@ function SubUnitComparisonSection({
       {/* Distribution Overview Strip — replaces scrolling 103 bars just to understand the spread */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 print-avoid-break">
         <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-          <div className="text-[11px] text-[#52667A]">Điểm trung bình / Cao nhất</div>
+          <div className="text-xs font-medium text-[#475B70]">Điểm trung bình / Cao nhất</div>
           <div className="text-base font-bold font-mono tabular-nums text-[#123B64] mt-0.5">
             {stats.avgScore.toFixed(1)}{' '}
-            <span className="text-xs font-normal text-[#647B92]">/ cao nhất {stats.maxScore.toFixed(1)}</span>
+            <span className="text-xs font-normal text-[#576B80]">/ cao nhất {stats.maxScore.toFixed(1)}</span>
           </div>
         </div>
         <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-          <div className="text-[11px] text-[#52667A]">Đơn vị đủ dữ liệu tổng hợp</div>
-          <div className="text-base font-bold font-mono tabular-nums text-[#24966B] mt-0.5">
+          <div className="text-xs font-medium text-[#475B70]">Đơn vị đủ dữ liệu tổng hợp</div>
+          <div className="text-base font-bold font-mono tabular-nums text-[#1B7A56] mt-0.5">
             {stats.completeCount}{' '}
-            <span className="text-xs font-normal text-[#647B92]">/ {rows.length} đơn vị</span>
+            <span className="text-xs font-normal text-[#576B80]">/ {rows.length} đơn vị</span>
           </div>
         </div>
         <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-          <div className="text-[11px] text-[#52667A]">Còn thiếu / chờ xác nhận N/A</div>
+          <div className="text-xs font-medium text-[#475B70]">Còn thiếu / chờ xác nhận N/A</div>
           <div className="text-base font-bold font-mono tabular-nums text-[#B45309] mt-0.5">
             {stats.missingCount}{' '}
-            <span className="text-xs font-normal text-[#647B92]">đơn vị cần đôn đốc</span>
+            <span className="text-xs font-normal text-[#576B80]">đơn vị cần đôn đốc</span>
           </div>
         </div>
         <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-          <div className="text-[11px] text-[#52667A]">Phân nhóm mức điểm</div>
-          <div className="flex items-center gap-2 text-xs font-mono tabular-nums mt-1">
-            <span className="text-[#24966B] font-semibold" title="Từ 80 điểm trở lên">
+          <div className="text-xs font-medium text-[#475B70]">Phân nhóm mức điểm</div>
+          <div className="flex items-center gap-2 text-[13px] font-mono tabular-nums mt-1">
+            <span className="text-[#1B7A56] font-semibold" title="Từ 80 điểm trở lên">
               ≥80: {stats.tierHigh}
             </span>
             <span className="text-[#DCE5F0]">|</span>
-            <span className="text-[#1976D2] font-semibold" title="Từ 60 đến dưới 80 điểm">
+            <span className="text-[#1565C0] font-semibold" title="Từ 60 đến dưới 80 điểm">
               60–79: {stats.tierMid}
             </span>
             <span className="text-[#DCE5F0]">|</span>
@@ -441,7 +441,7 @@ function SubUnitComparisonSection({
       {displayMode !== 'TABLE_ONLY' && (
         <div className="border border-[#DCE5F0] rounded-lg bg-[#FBFDFF] p-4 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="text-xs font-semibold text-[#123B64]">
+            <div className="text-[13px] font-semibold text-[#123B64]">
               {isMany
                 ? chartSlice === 'TOP_10'
                   ? `Biểu đồ 10 ${unitNoun} có điểm quy đổi cao nhất`
@@ -452,14 +452,14 @@ function SubUnitComparisonSection({
             </div>
 
             {isMany && (
-              <div className="inline-flex items-center gap-1 bg-[#EEF3F9] p-0.5 rounded-md text-[11px]">
+              <div className="inline-flex items-center gap-1 bg-[#EEF3F9] p-0.5 rounded-md text-xs">
                 <button
                   type="button"
                   onClick={() => setChartSlice('TOP_10')}
-                  className={`px-2 py-1 rounded cursor-pointer font-medium ${
+                  className={`px-2.5 py-1 rounded cursor-pointer font-medium ${
                     chartSlice === 'TOP_10'
                       ? 'bg-white text-[#123B64] shadow-2xs'
-                      : 'text-[#52667A] hover:text-[#123B64]'
+                      : 'text-[#475B70] hover:text-[#123B64]'
                   }`}
                 >
                   Top 10 dẫn đầu
@@ -467,10 +467,10 @@ function SubUnitComparisonSection({
                 <button
                   type="button"
                   onClick={() => setChartSlice('BOTTOM_10')}
-                  className={`px-2 py-1 rounded cursor-pointer font-medium ${
+                  className={`px-2.5 py-1 rounded cursor-pointer font-medium ${
                     chartSlice === 'BOTTOM_10'
                       ? 'bg-white text-[#123B64] shadow-2xs'
-                      : 'text-[#52667A] hover:text-[#123B64]'
+                      : 'text-[#475B70] hover:text-[#123B64]'
                   }`}
                 >
                   10 thấp nhất
@@ -478,10 +478,10 @@ function SubUnitComparisonSection({
                 <button
                   type="button"
                   onClick={() => setChartSlice('ALL_SCROLL')}
-                  className={`px-2 py-1 rounded cursor-pointer font-medium ${
+                  className={`px-2.5 py-1 rounded cursor-pointer font-medium ${
                     chartSlice === 'ALL_SCROLL'
                       ? 'bg-white text-[#123B64] shadow-2xs'
-                      : 'text-[#52667A] hover:text-[#123B64]'
+                      : 'text-[#475B70] hover:text-[#123B64]'
                   }`}
                 >
                   Tất cả ({rows.length})
@@ -504,10 +504,10 @@ function SubUnitComparisonSection({
               return (
                 <div
                   key={r.unitId}
-                  className="grid grid-cols-1 sm:grid-cols-[230px_minmax(0,1fr)_100px] items-center gap-1.5 sm:gap-3"
+                  className="grid grid-cols-1 sm:grid-cols-[240px_minmax(0,1fr)_100px] items-center gap-1.5 sm:gap-3"
                 >
-                  <div className="min-w-0 flex items-center gap-2 text-xs">
-                    <span className="w-6 text-right font-mono text-[11px] text-[#647B92] shrink-0">
+                  <div className="min-w-0 flex items-center gap-2 text-[13px]">
+                    <span className="w-7 text-right font-mono text-xs text-[#576B80] shrink-0">
                       #{rank}
                     </span>
                     <span className="font-medium text-[#12263A] truncate" title={`${r.unitName} (${r.unitCode})`}>
@@ -522,7 +522,7 @@ function SubUnitComparisonSection({
                       />
                     )}
                   </div>
-                  <div className="text-right font-mono tabular-nums text-xs font-semibold text-[#123B64]">
+                  <div className="text-right font-mono tabular-nums text-[13px] font-semibold text-[#123B64]">
                     {r.finalScore100.toFixed(1)} đ
                   </div>
                 </div>
@@ -531,7 +531,7 @@ function SubUnitComparisonSection({
           </div>
 
           {isMany && chartSlice !== 'ALL_SCROLL' && stats.dominantClusterScore !== null && (
-            <div className="mt-3 pt-2.5 border-t border-[#E6EDF5] text-[11px] text-[#52667A] flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3 pt-2.5 border-t border-[#E6EDF5] text-xs text-[#475B70] flex flex-wrap items-center justify-between gap-2">
               <span>
                 Ghi chú phân bố: Có <strong>{stats.dominantClusterCount}/{rows.length}</strong> đơn vị hiện cùng ở mức điểm nền{' '}
                 <strong className="font-mono text-[#123B64]">{stats.dominantClusterScore.toFixed(1)} đ</strong> do chưa hoàn tất nhập liệu các kỳ. Tra cứu từng đơn vị tại bảng bên dưới.
@@ -548,13 +548,13 @@ function SubUnitComparisonSection({
           {rows.length > 6 && (
             <div className="p-3 bg-[#F8FAFD] border-b border-[#DCE5F0] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               <div className="relative flex-1 max-w-sm">
-                <Search className="w-3.5 h-3.5 text-[#647B92] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#576B80] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={`Tìm tên ${unitNoun} hoặc mã đơn vị...`}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#DCE5F0] rounded-md text-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
                 />
               </div>
 
@@ -563,7 +563,7 @@ function SubUnitComparisonSection({
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as SubUnitStatusFilter)}
                   aria-label="Lọc tình trạng dữ liệu"
-                  className="px-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                  className="px-2.5 py-2 text-[13px] bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
                 >
                   <option value="ALL">Tất cả ({rows.length})</option>
                   <option value="COMPLETE">Đủ dữ liệu ({stats.completeCount})</option>
@@ -575,7 +575,7 @@ function SubUnitComparisonSection({
                   value={sortKey}
                   onChange={(e) => setSortKey(e.target.value as SubUnitSortKey)}
                   aria-label="Sắp xếp danh sách đơn vị"
-                  className="px-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                  className="px-2.5 py-2 text-[13px] bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
                 >
                   <option value="SCORE_DESC">Điểm: Cao → Thấp</option>
                   <option value="SCORE_ASC">Điểm: Thấp → Cao</option>
@@ -588,7 +588,7 @@ function SubUnitComparisonSection({
                     value={pageSize}
                     onChange={(e) => setPageSize(Number(e.target.value))}
                     aria-label="Số dòng mỗi trang"
-                    className="px-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                    className="px-2.5 py-2 text-[13px] bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
                   >
                     <option value={10}>10 dòng / trang</option>
                     <option value={25}>25 dòng / trang</option>
@@ -601,8 +601,8 @@ function SubUnitComparisonSection({
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm">
-              <thead className="bg-[#F5F8FC] text-[#334E68] text-xs font-semibold border-b border-[#DCE5F0]">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F5F8FC] text-[#334E68] text-[13px] font-semibold border-b border-[#DCE5F0]">
                 <tr>
                   <th className="px-3 py-2.5 text-center w-14">Hạng</th>
                   <th className="px-3 py-2.5 text-left">{unitColumnLabel}</th>
@@ -615,7 +615,7 @@ function SubUnitComparisonSection({
               <tbody className="divide-y divide-[#EAF0F7]">
                 {pagedRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#647B92]">
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#475B70]">
                       Không tìm thấy đơn vị nào khớp bộ lọc hiện tại.
                     </td>
                   </tr>
@@ -624,28 +624,28 @@ function SubUnitComparisonSection({
                     const rank = rankById.get(r.unitId) || 1;
                     return (
                       <tr key={r.unitId} className="hover:bg-[#F8FAFD]">
-                        <td className="px-3 py-2 text-center font-mono text-xs text-[#647B92]">
+                        <td className="px-3 py-2.5 text-center font-mono text-[13px] text-[#576B80]">
                           {rank}
                         </td>
-                        <td className="px-3 py-2 font-medium text-[#12263A]">
+                        <td className="px-3 py-2.5 font-medium text-[#12263A]">
                           <span>{r.unitName}</span>
-                          <span className="ml-2 text-[11px] font-mono text-[#647B92]">{r.unitCode}</span>
+                          <span className="ml-2 text-xs font-mono text-[#576B80]">{r.unitCode}</span>
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
                           {r.childrenCount.toLocaleString('vi-VN')}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-[#334E68]">
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#334E68]">
                           {r.achievedPoints.toFixed(2)} / {r.applicableMaxPoints}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums font-bold text-[#1976D2]">
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-[#1565C0]">
                           {r.finalScore100.toFixed(1)}
                         </td>
-                        <td className="px-3 py-2 text-xs">
-                          <span className={r.noDataCount > 0 ? 'text-[#B45309]' : 'text-[#24966B]'}>
+                        <td className="px-3 py-2.5 text-[13px]">
+                          <span className={r.noDataCount > 0 ? 'text-[#B45309]' : 'text-[#1B7A56]'}>
                             {r.dataNote}
                           </span>
                           {r.zeroExecutionCount > 0 && (
-                            <span className="text-[#52667A]"> · Không TH: {r.zeroExecutionCount}</span>
+                            <span className="text-[#475B70]"> · Không TH: {r.zeroExecutionCount}</span>
                           )}
                         </td>
                       </tr>
@@ -658,7 +658,7 @@ function SubUnitComparisonSection({
 
           {/* Pagination Footer */}
           {rows.length > 6 && (
-            <div className="px-3.5 py-2.5 bg-[#F8FAFD] border-t border-[#DCE5F0] flex flex-wrap items-center justify-between gap-2 text-xs text-[#52667A]">
+            <div className="px-3.5 py-2.5 bg-[#F8FAFD] border-t border-[#DCE5F0] flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#475B70]">
               <div>
                 Hiển thị{' '}
                 <strong className="text-[#12263A] font-mono">
@@ -671,7 +671,7 @@ function SubUnitComparisonSection({
 
               <div className="flex items-center gap-3">
                 {isMany && (
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-[#334E68]">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[13px] text-[#334E68]">
                     <input
                       type="checkbox"
                       checked={printFullUnitAppendix}
@@ -693,7 +693,7 @@ function SubUnitComparisonSection({
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
-                    <span className="px-2 font-mono text-xs text-[#123B64]">
+                    <span className="px-2 font-mono text-[13px] text-[#123B64]">
                       {safePage} / {totalPages}
                     </span>
                     <button
@@ -729,7 +729,7 @@ function SubUnitComparisonSection({
           <tbody className="divide-y divide-[#EAF0F7]">
             {printPreviewRows.map((r, idx) => (
               <tr key={r.unitId} className="print-avoid-break">
-                <td className="px-2.5 py-1.5 text-center text-[#647B92]">{idx + 1}</td>
+                <td className="px-2.5 py-1.5 text-center text-[#576B80]">{idx + 1}</td>
                 <td className="px-2.5 py-1.5 font-medium text-[#12263A]">{r.unitName}</td>
                 <td className="px-2.5 py-1.5 text-right font-mono tabular-nums">
                   {r.childrenCount.toLocaleString('vi-VN')}
@@ -740,13 +740,13 @@ function SubUnitComparisonSection({
                 <td className="px-2.5 py-1.5 text-right font-mono tabular-nums font-bold text-[#123B64]">
                   {r.finalScore100.toFixed(1)}
                 </td>
-                <td className="px-2.5 py-1.5 text-[11px] text-[#52667A]">{r.dataNote}</td>
+                <td className="px-2.5 py-1.5 text-xs text-[#475B70]">{r.dataNote}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {!printFullUnitAppendix && rows.length > printPreviewRows.length && (
-          <p className="text-[11px] italic text-[#52667A]">
+          <p className="text-xs italic text-[#475B70]">
             * Bảng in tóm tắt {printPreviewRows.length}/{rows.length} đơn vị dẫn đầu. Danh sách đầy đủ {rows.length} đơn vị được xuất tại Sheet 4_SoSanhDonVi (Excel .xlsx) và tệp Word (.docx), hoặc tích chọn &ldquo;In kèm toàn bộ {rows.length} đơn vị&rdquo; trước khi in.
           </p>
         )}
@@ -1253,7 +1253,7 @@ export function ReportsView({
       <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 no-print">
         <div>
           <h2 className="text-xl font-bold text-[#123B64]">Báo cáo sơ kết, tổng kết &amp; xuất dữ liệu</h2>
-          <p className="text-xs text-[#52667A] mt-1">
+          <p className="text-sm text-[#475B70] mt-1">
             Tổng hợp trực tiếp từ dữ liệu thực tế theo 3 cấp (Liên đội, xã/phường, thành phố). Không bịa đặt số liệu hay ngưỡng xếp loại thi đua.
           </p>
         </div>
@@ -1261,7 +1261,7 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => scrollToSection('sec-saved')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#123B64] bg-[#EAF3FC] border border-[#C8DDF3] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold text-[#123B64] bg-[#EAF3FC] border border-[#C8DDF3] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
             title="Nhảy tới danh sách quản lý các báo cáo đã lưu"
           >
             <FolderCheck className="w-4 h-4 text-[#1976D2]" /> Đã lưu ({yearReports.length})
@@ -1270,15 +1270,15 @@ export function ReportsView({
             type="button"
             onClick={() => void handleExportXlsx()}
             disabled={exportingXlsx}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
           >
-            <FileSpreadsheet className="w-4 h-4 text-[#24966B]" /> {exportingXlsx ? 'Đang tạo…' : 'Excel (.xlsx)'}
+            <FileSpreadsheet className="w-4 h-4 text-[#1B7A56]" /> {exportingXlsx ? 'Đang tạo…' : 'Excel (.xlsx)'}
           </button>
           <button
             type="button"
             onClick={() => void handleExportDocx(false)}
             disabled={exportingDocx}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
           >
             <FileText className="w-4 h-4 text-[#1976D2]" /> {exportingDocx ? 'Đang tạo…' : 'Word (.docx)'}
           </button>
@@ -1287,14 +1287,14 @@ export function ReportsView({
             onClick={() => void handleExportDocx(true)}
             disabled={exportingDocx}
             title="Tải tệp .docx mở trực tiếp bằng Google Docs & sao chép nội dung; bản triển khai Apps Script tạo trực tiếp Google Docs trên Drive"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer disabled:opacity-60"
           >
             <FileType2 className="w-4 h-4 text-[#1565C0]" /> Google Docs
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-[#123B64] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-lg cursor-pointer"
           >
             <Printer className="w-4 h-4" /> In / PDF
           </button>
@@ -1303,7 +1303,7 @@ export function ReportsView({
               <button
                 type="button"
                 onClick={() => handleSaveCurrentReport('UPDATE_OR_CREATE')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
               >
                 <Save className="w-4 h-4" /> {editingReportId ? `Cập nhật (${editingReportId})` : 'Lưu nháp'}
               </button>
@@ -1311,7 +1311,7 @@ export function ReportsView({
                 <button
                   type="button"
                   onClick={() => handleSaveCurrentReport('SUBMIT')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-lg cursor-pointer"
                   title="Lưu và gửi chính thức báo cáo này lên Hội đồng Đội cấp trên"
                 >
                   <Send className="w-3.5 h-3.5" /> Lưu &amp; Gửi cấp trên
@@ -1323,7 +1323,7 @@ export function ReportsView({
       </div>
 
       {editingReportId && !readOnly && (
-        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#123B64] no-print">
+        <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#123B64] no-print">
           <div className="flex items-center gap-2">
             <Pencil className="w-3.5 h-3.5 text-[#1976D2] shrink-0" />
             <span>
@@ -1342,7 +1342,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => setEditingReportId(null)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[#52667A] hover:text-[#123B64] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[#475B70] hover:text-[#123B64] cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" /> Thoát sửa
             </button>
@@ -1353,7 +1353,7 @@ export function ReportsView({
       {/* Report Scope & Period Filters */}
       <div className="bg-white border border-[#DCE5F0] rounded-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-3 no-print">
         <div>
-          <label className="block text-[11px] font-semibold text-[#52667A] mb-1">Loại báo cáo</label>
+          <label className="block text-[13px] font-semibold text-[#475B70] mb-1">Loại báo cáo</label>
           <select
             value={reportType}
             onChange={(e) => setReportType(e.target.value as ReportTypeCode)}
@@ -1368,7 +1368,7 @@ export function ReportsView({
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-[#52667A] mb-1">Cấp phạm vi tổng hợp</label>
+          <label className="block text-[13px] font-semibold text-[#475B70] mb-1">Cấp phạm vi tổng hợp</label>
           <select
             value={phamVi}
             onChange={(e) => setPhamVi(e.target.value as 'THANH_PHO' | 'XA_PHUONG' | 'LIEN_DOI')}
@@ -1385,7 +1385,7 @@ export function ReportsView({
         <div>
           {phamVi === 'XA_PHUONG' && (
             <>
-              <label className="block text-[11px] font-semibold text-[#52667A] mb-1">
+              <label className="block text-[13px] font-semibold text-[#475B70] mb-1">
                 Chọn xã / phường ({availableWards.length})
               </label>
               <select
@@ -1403,7 +1403,7 @@ export function ReportsView({
           )}
           {phamVi === 'LIEN_DOI' && (
             <>
-              <label className="block text-[11px] font-semibold text-[#52667A] mb-1">
+              <label className="block text-[13px] font-semibold text-[#475B70] mb-1">
                 Chọn Liên đội ({availableLienDois.length})
               </label>
               <select
@@ -1425,8 +1425,8 @@ export function ReportsView({
           )}
           {phamVi === 'THANH_PHO' && (
             <>
-              <label className="block text-[11px] font-semibold text-[#52667A] mb-1">Đơn vị tổng hợp</label>
-              <div className="px-3 py-2 text-sm bg-[#F5F8FC] border border-[#E6EDF5] rounded-lg text-[#52667A]">
+              <label className="block text-[13px] font-semibold text-[#475B70] mb-1">Đơn vị tổng hợp</label>
+              <div className="px-3 py-2 text-sm bg-[#F5F8FC] border border-[#E6EDF5] rounded-lg text-[#475B70]">
                 Toàn bộ {activeWards.length} xã/phường · {activeLienDois.length} Liên đội
               </div>
             </>
@@ -1436,7 +1436,7 @@ export function ReportsView({
 
       {/* Compact Data Completeness Callout (replaces the 45-line yellow wall of text inside the document) */}
       {report.coThieuDuLieu && (
-        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#92400E] no-print">
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[13px] text-[#92400E] no-print">
           <div className="flex items-start sm:items-center gap-2.5 min-w-0">
             <AlertTriangle className="w-4 h-4 shrink-0 text-[#B45309] mt-0.5 sm:mt-0" />
             <div className="leading-relaxed">
@@ -1475,7 +1475,7 @@ export function ReportsView({
             key={item.id}
             type="button"
             onClick={() => scrollToSection(item.id)}
-            className="px-2.5 py-1.5 text-xs font-medium text-[#334E68] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-md whitespace-nowrap cursor-pointer"
+            className="px-3 py-1.5 text-[13px] font-medium text-[#334E68] bg-white border border-[#DCE5F0] hover:bg-[#EAF3FC] rounded-md whitespace-nowrap cursor-pointer"
           >
             {item.label}
           </button>
@@ -1506,7 +1506,7 @@ export function ReportsView({
                   ĐỘI TNTP HỒ CHÍ MINH
                 </div>
                 <div className="w-24 border-b border-[#123B64]/40 mx-auto mt-1.5" />
-                <div className="text-xs italic text-[#52667A] mt-2">{dateLine}</div>
+                <div className="text-[13px] print:text-xs italic text-[#475B70] mt-2">{dateLine}</div>
               </div>
             </header>
 
@@ -1515,7 +1515,7 @@ export function ReportsView({
               <h3 className="text-lg lg:text-xl font-bold text-[#123B64] leading-snug">
                 {report.title}
               </h3>
-              <div className="text-xs text-[#52667A]">
+              <div className="text-[13px] print:text-xs text-[#475B70]">
                 Năm học {report.schoolYear} · Chế độ:{' '}
                 <strong>
                   {report.mode === 'OFFICIAL_LOCKED'
@@ -1540,8 +1540,8 @@ export function ReportsView({
                 I. Bảng thống kê số liệu tổ chức và hoạt động
               </h4>
               <div className="overflow-x-auto border border-[#DCE5F0] rounded-lg">
-                <table className="w-full text-xs sm:text-sm">
-                  <thead className="bg-[#123B64] text-white text-xs">
+                <table className="w-full text-sm print:text-xs">
+                  <thead className="bg-[#123B64] text-white text-[13px] print:text-xs">
                     <tr>
                       <th className="px-3 py-2.5 text-left w-16">Mã</th>
                       <th className="px-3 py-2.5 text-left">Chỉ tiêu thống kê</th>
@@ -1557,7 +1557,7 @@ export function ReportsView({
                         m.statusNote && !(isMissingValue && m.statusNote === 'Chưa cập nhật');
                       return (
                         <tr key={m.code} className="hover:bg-[#F8FAFD] print-avoid-break">
-                          <td className="px-3 py-2 font-mono text-xs font-semibold text-[#123B64] whitespace-nowrap">
+                          <td className="px-3 py-2 font-mono text-[13px] print:text-xs font-semibold text-[#123B64] whitespace-nowrap">
                             {m.code}
                           </td>
                           <td className="px-3 py-2 text-[#12263A]">{m.label}</td>
@@ -1569,7 +1569,7 @@ export function ReportsView({
                                 m.value!.toLocaleString('vi-VN')
                               )
                             ) : (
-                              <span className="text-[#B45309] font-sans text-xs">Chưa cập nhật</span>
+                              <span className="text-[#B45309] font-sans text-[13px] print:text-xs">Chưa cập nhật</span>
                             )}
                           </td>
                           <td className="px-3 py-2 text-right font-mono tabular-nums">
@@ -1577,7 +1577,7 @@ export function ReportsView({
                               ? `${m.ratioPercent}%`
                               : '—'}
                           </td>
-                          <td className="px-3 py-2 text-xs text-[#52667A]">
+                          <td className="px-3 py-2 text-[13px] print:text-xs text-[#475B70]">
                             <span className="font-medium text-[#334E68]">{m.unit}</span>
                             {showNote ? ` · ${m.statusNote}` : ''}
                           </td>
@@ -1595,7 +1595,7 @@ export function ReportsView({
                 <h4 className="text-sm font-bold text-[#123B64] uppercase">
                   II. Kết quả thực hiện 08 chỉ số đánh giá (1.1 – 8.3)
                 </h4>
-                <div className="text-xs font-semibold text-[#1976D2] font-mono tabular-nums">
+                <div className="text-[13px] print:text-xs font-semibold text-[#1565C0] font-mono tabular-nums">
                   Tổng điểm quy đổi thang 100: {report.score.finalScore100.toFixed(1)} điểm
                 </div>
               </div>
@@ -1603,25 +1603,25 @@ export function ReportsView({
               {/* Summary strip */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 print-avoid-break">
                 <div className="p-3 bg-[#F5F8FC] rounded-lg border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Điểm quy đổi thang 100</div>
-                  <div className="text-lg font-bold font-mono tabular-nums text-[#1976D2]">
+                  <div className="text-xs font-medium text-[#475B70]">Điểm quy đổi thang 100</div>
+                  <div className="text-lg font-bold font-mono tabular-nums text-[#1565C0]">
                     {report.score.finalScore100.toFixed(1)}
                   </div>
                 </div>
                 <div className="p-3 bg-[#F5F8FC] rounded-lg border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Điểm đạt / Tối đa áp dụng</div>
+                  <div className="text-xs font-medium text-[#475B70]">Điểm đạt / Tối đa áp dụng</div>
                   <div className="text-lg font-bold font-mono tabular-nums text-[#123B64]">
                     {report.score.totalAchievedPoints.toFixed(2)} / {report.score.totalApplicableMaxPoints}
                   </div>
                 </div>
                 <div className="p-3 bg-[#F5F8FC] rounded-lg border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Loại trừ N/A (Mục II.5)</div>
-                  <div className="text-lg font-bold font-mono tabular-nums text-[#52667A]">
+                  <div className="text-xs font-medium text-[#475B70]">Loại trừ N/A (Mục II.5)</div>
+                  <div className="text-lg font-bold font-mono tabular-nums text-[#475B70]">
                     {report.score.excludedCriteriaCount} tiêu chí
                   </div>
                 </div>
                 <div className="p-3 bg-[#F5F8FC] rounded-lg border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Chưa có dữ liệu / Chờ N/A</div>
+                  <div className="text-xs font-medium text-[#475B70]">Chưa có dữ liệu / Chờ N/A</div>
                   <div className="text-lg font-bold font-mono tabular-nums text-[#B45309]">
                     {report.score.noDataCriteriaCount} tiêu chí
                   </div>
@@ -1631,8 +1631,8 @@ export function ReportsView({
               <IndicatorCompletionChart report={report} />
 
               <div className="overflow-x-auto border border-[#DCE5F0] rounded-lg print-avoid-break">
-                <table className="w-full text-xs sm:text-sm">
-                  <thead className="bg-[#123B64] text-white text-xs">
+                <table className="w-full text-sm print:text-xs">
+                  <thead className="bg-[#123B64] text-white text-[13px] print:text-xs">
                     <tr>
                       <th className="px-3 py-2.5 text-center w-14">CS</th>
                       <th className="px-3 py-2.5 text-left">Tên chỉ số đánh giá</th>
@@ -1663,11 +1663,11 @@ export function ReportsView({
                           <td className="px-3 py-2 text-right font-mono tabular-nums font-medium">
                             {pct.toFixed(1)}%
                           </td>
-                          <td className="px-3 py-2 text-xs">
+                          <td className="px-3 py-2 text-[13px] print:text-xs">
                             {ind.hasMissingData ? (
                               <span className="text-[#B45309]">Chưa đủ căn cứ đánh giá</span>
                             ) : (
-                              <span className="text-[#24966B]">Đủ dữ liệu tổng hợp</span>
+                              <span className="text-[#1B7A56] font-medium">Đủ dữ liệu tổng hợp</span>
                             )}
                           </td>
                         </tr>
@@ -1685,7 +1685,7 @@ export function ReportsView({
                       <td className="px-3 py-2 text-right font-mono tabular-nums">
                         {report.score.finalScore100.toFixed(1)}%
                       </td>
-                      <td className="px-3 py-2 text-xs font-medium text-[#52667A]">
+                      <td className="px-3 py-2 text-[13px] print:text-xs font-medium text-[#475B70]">
                         Chưa gán xếp loại thi đua
                       </td>
                     </tr>
@@ -1693,7 +1693,7 @@ export function ReportsView({
                 </table>
               </div>
 
-              <div className="text-xs text-[#52667A] italic space-y-1 print-avoid-break">
+              <div className="text-[13px] print:text-xs text-[#475B70] italic space-y-1 print-avoid-break">
                 {report.score.ii5Summary && (
                   <p>
                     <strong>Nguyên tắc Mục II.5:</strong> {report.score.ii5Summary}
@@ -1749,14 +1749,14 @@ export function ReportsView({
                   <button
                     type="button"
                     onClick={handleCopyText}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#52667A] bg-[#F5F8FC] hover:bg-[#E6EDF5] rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-[#475B70] bg-[#F5F8FC] hover:bg-[#E6EDF5] rounded-lg cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" /> Sao chép Mục III–VII
                   </button>
                   <button
                     type="button"
                     onClick={handleFillNarrativeFromFacts}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1976D2] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-[#1565C0] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> Tạo dự thảo từ số liệu thực tế
                   </button>
@@ -1771,18 +1771,18 @@ export function ReportsView({
                 }}
                 rows={6}
                 placeholder="Bổ sung nhận xét, tình hình thực tế đặc thù của đơn vị hoặc nhấn 'Tạo dự thảo từ số liệu thực tế'..."
-                className="no-print w-full p-3.5 text-sm leading-relaxed border border-[#DCE5F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                className="no-print w-full p-3.5 text-sm leading-relaxed border border-[#DCE5F0] rounded-lg placeholder:text-[#576B80] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
               />
               {customNarrative.trim() ? (
                 <div className="hidden print:block text-sm leading-relaxed text-[#12263A] whitespace-pre-line text-justify">
                   {customNarrative.trim()}
                 </div>
               ) : (
-                <div className="hidden print:block text-xs italic text-[#647B92]">
+                <div className="hidden print:block text-xs italic text-[#576B80]">
                   (Không có nội dung thuyết minh bổ sung.)
                 </div>
               )}
-              <div className="text-[11px] text-[#647B92] no-print">
+              <div className="text-xs text-[#576B80] no-print">
                 Nguồn nội dung:{' '}
                 {source === 'AI_ASSISTED'
                   ? 'Dự thảo hỗ trợ từ số liệu thật (vui lòng rà soát trước khi ban hành)'
@@ -1793,18 +1793,18 @@ export function ReportsView({
 
             {/* Official Signature Block */}
             <footer className="grid grid-cols-2 gap-6 pt-6 border-t border-[#EAF0F7] text-sm print-avoid-break">
-              <div className="text-xs text-[#334E68] space-y-1">
+              <div className="text-[13px] print:text-xs text-[#334E68] space-y-1">
                 <div className="font-bold italic text-[#123B64]">Nơi nhận:</div>
                 <div>- Như trên;</div>
                 <div>- Lưu: VP, hồ sơ hệ thống.</div>
               </div>
               <div className="text-center space-y-1">
-                <div className="font-bold text-[#123B64] uppercase text-xs sm:text-sm">
+                <div className="font-bold text-[#123B64] uppercase text-sm print:text-xs">
                   {report.signerTitle}
                 </div>
-                <div className="text-xs italic text-[#52667A]">(Ký tên, đóng dấu)</div>
+                <div className="text-[13px] print:text-xs italic text-[#475B70]">(Ký tên, đóng dấu)</div>
                 <div className="h-16" />
-                <div className="text-xs text-[#647B92]">Người lập biểu: {user.fullName}</div>
+                <div className="text-[13px] print:text-xs text-[#475B70]">Người lập biểu: {user.fullName}</div>
               </div>
             </footer>
           </article>
@@ -1814,10 +1814,10 @@ export function ReportsView({
             <div className="px-5 py-3.5 border-b border-[#DCE5F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8FAFD]">
               <div>
                 <div className="text-sm font-bold text-[#123B64] flex items-center gap-2">
-                  <FolderCheck className="w-4 h-4 text-[#1976D2]" />
+                  <FolderCheck className="w-4 h-4 text-[#1565C0]" />
                   <span>Quản lý Báo cáo đã lưu — Năm học {db.schoolYear} ({yearReports.length})</span>
                 </div>
-                <p className="text-[11px] text-[#52667A] mt-0.5">
+                <p className="text-[13px] text-[#475B70] mt-0.5">
                   {isCityWide
                     ? 'Hiển thị báo cáo cấp Thành phố và các báo cáo đã gửi duyệt từ Xã/Phường, Liên đội.'
                     : isDistrictOnly
@@ -1829,13 +1829,13 @@ export function ReportsView({
               {yearReports.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#647B92] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 text-[#475B70] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={savedSearch}
                       onChange={(e) => setSavedSearch(e.target.value)}
                       placeholder="Tìm tiêu đề, mã BC-..."
-                      className="pl-8 pr-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#12263A] focus:outline-none focus:ring-2 focus:ring-[#1976D2] w-44"
+                      className="pl-8 pr-2.5 py-1.5 text-sm bg-white border border-[#DCE5F0] rounded-md text-[#12263A] placeholder:text-[#576B80] focus:outline-none focus:ring-2 focus:ring-[#1976D2] w-52"
                     />
                   </div>
                   {(isCityWide || isDistrictOnly) && (
@@ -1845,7 +1845,7 @@ export function ReportsView({
                         setSavedScopeFilter(e.target.value as 'ALL' | 'THANH_PHO' | 'XA_PHUONG' | 'LIEN_DOI')
                       }
                       aria-label="Lọc cấp báo cáo đã lưu"
-                      className="px-2.5 py-1.5 text-xs bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                      className="px-2.5 py-1.5 text-[13px] bg-white border border-[#DCE5F0] rounded-md text-[#123B64] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
                     >
                       <option value="ALL">Tất cả cấp ({yearReports.length})</option>
                       {isCityWide && <option value="THANH_PHO">Cấp Thành phố</option>}
@@ -1858,7 +1858,7 @@ export function ReportsView({
             </div>
 
             {filteredSavedReports.length === 0 ? (
-              <div className="px-5 py-8 text-xs text-[#647B92] text-center">
+              <div className="px-5 py-8 text-sm text-[#475B70] text-center">
                 {yearReports.length === 0
                   ? `Chưa có báo cáo nào được lưu trong phạm vi đơn vị của bạn (Năm học ${db.schoolYear}). Hãy nhấn "Lưu nháp" hoặc "Lưu & Gửi cấp trên" ở góc phải phía trên.`
                   : 'Không tìm thấy báo cáo đã lưu nào khớp với từ khóa hoặc bộ lọc.'}
@@ -1900,18 +1900,18 @@ export function ReportsView({
                           <span className="font-semibold text-[#12263A] truncate">{bc.tieuDe}</span>
                           <WorkflowStatusText status={bc.status} />
                           {typeof snap.finalScore100 === 'number' && (
-                            <span className="px-2 py-0.5 text-[11px] font-mono font-bold bg-[#EAF3FC] text-[#123B64] rounded">
+                            <span className="px-2 py-0.5 text-xs font-mono font-bold bg-[#EAF3FC] text-[#123B64] rounded">
                               {snap.finalScore100.toFixed(1)}/100 đ
                             </span>
                           )}
                           {isCurrentlyEditing && (
-                            <span className="px-2 py-0.5 text-[10px] font-semibold bg-[#1976D2] text-white rounded">
+                            <span className="px-2 py-0.5 text-xs font-semibold bg-[#1565C0] text-white rounded">
                               Đang mở sửa
                             </span>
                           )}
                         </div>
 
-                        <div className="text-xs text-[#647B92] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <div className="text-[13px] text-[#475B70] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-mono text-[#123B64]">{bc.baoCaoId}</span>
                           <span>· {reportTypeLabelByCode.get(bc.loaiBaoCao) || bc.loaiBaoCao}</span>
                           <span>
@@ -1935,17 +1935,17 @@ export function ReportsView({
                         <button
                           type="button"
                           onClick={() => setViewingSavedReport(bc)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer"
                           title="Xem lại nguyên vẹn bản chụp số liệu & nội dung thuyết minh tại thời điểm lưu"
                         >
-                          <Eye className="w-3.5 h-3.5 text-[#1976D2]" /> Xem
+                          <Eye className="w-3.5 h-3.5 text-[#1565C0]" /> Xem
                         </button>
 
                         {editable && (
                           <button
                             type="button"
                             onClick={() => handleLoadSavedReportToEditor(bc)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer"
                             title="Nạp lại báo cáo này lên khung soạn thảo phía trên để chỉnh sửa và cập nhật"
                           >
                             <Pencil className="w-3.5 h-3.5 text-[#123B64]" /> Sửa
@@ -1956,20 +1956,20 @@ export function ReportsView({
                           type="button"
                           disabled={exportingDocx}
                           onClick={() => void handleExportFromSavedReport(bc, 'DOCX')}
-                          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer disabled:opacity-50"
                           title="Tải tệp Word (.docx) từ đúng bản báo cáo đã lưu này"
                         >
-                          <FileText className="w-3.5 h-3.5 text-[#1976D2]" /> .docx
+                          <FileText className="w-3.5 h-3.5 text-[#1565C0]" /> .docx
                         </button>
 
                         <button
                           type="button"
                           disabled={exportingXlsx}
                           onClick={() => void handleExportFromSavedReport(bc, 'XLSX')}
-                          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-md cursor-pointer disabled:opacity-50"
                           title="Tải tệp Excel (.xlsx) từ đúng bản báo cáo đã lưu này"
                         >
-                          <FileSpreadsheet className="w-3.5 h-3.5 text-[#24966B]" /> .xlsx
+                          <FileSpreadsheet className="w-3.5 h-3.5 text-[#1B7A56]" /> .xlsx
                         </button>
 
                         {onTransitionReportStatus &&
@@ -1979,7 +1979,7 @@ export function ReportsView({
                             <button
                               type="button"
                               onClick={() => onTransitionReportStatus(bc.baoCaoId, 'SUBMITTED')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#1976D2] hover:bg-[#1565C0] rounded-md cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-semibold text-white bg-[#1565C0] hover:bg-[#123B64] rounded-md cursor-pointer"
                               title="Gửi chính thức báo cáo này lên Hội đồng Đội cấp trên"
                             >
                               <Send className="w-3.5 h-3.5" /> Gửi
@@ -1993,7 +1993,7 @@ export function ReportsView({
                               <button
                                 type="button"
                                 onClick={() => onTransitionReportStatus(bc.baoCaoId, 'APPROVED')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#24966B] hover:bg-[#1E7E5A] rounded-md cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-semibold text-white bg-[#1E7E5A] hover:bg-[#166547] rounded-md cursor-pointer"
                                 title="Xác nhận phê duyệt báo cáo này"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
@@ -2001,7 +2001,7 @@ export function ReportsView({
                               <button
                                 type="button"
                                 onClick={() => onTransitionReportStatus(bc.baoCaoId, 'NEED_REVISION')}
-                                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FCD34D] rounded-md cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FCD34D] rounded-md cursor-pointer"
                                 title="Trả về yêu cầu đơn vị bổ sung / chỉnh sửa"
                               >
                                 Yêu cầu sửa
@@ -2016,7 +2016,7 @@ export function ReportsView({
                             <button
                               type="button"
                               onClick={() => onTransitionReportStatus(bc.baoCaoId, 'LOCKED')}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] border border-[#C8DDF3] rounded-md cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] border border-[#C8DDF3] rounded-md cursor-pointer"
                               title="Chốt khóa báo cáo chính thức"
                             >
                               <Lock className="w-3.5 h-3.5" /> Khóa
@@ -2030,7 +2030,7 @@ export function ReportsView({
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmReport(bc)}
-                              className="inline-flex items-center p-1.5 text-xs text-[#C93B3B] bg-white hover:bg-[#FEF2F2] border border-[#DCE5F0] rounded-md cursor-pointer"
+                              className="inline-flex items-center p-1.5 text-[13px] text-[#C93B3B] bg-white hover:bg-[#FEF2F2] border border-[#DCE5F0] rounded-md cursor-pointer"
                               title="Xóa bản báo cáo nháp này"
                               aria-label={`Xóa báo cáo ${bc.baoCaoId}`}
                             >
@@ -2050,8 +2050,8 @@ export function ReportsView({
         <aside className="hidden xl:block sticky top-6 space-y-4 no-print">
           {/* Document Outline */}
           <div className="bg-white border border-[#DCE5F0] rounded-lg p-4 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#123B64]">
-              <ListTree className="w-4 h-4 text-[#1976D2]" />
+            <div className="flex items-center gap-2 text-[13px] font-bold text-[#123B64]">
+              <ListTree className="w-4 h-4 text-[#1565C0]" />
               Mục lục báo cáo
             </div>
             <nav className="space-y-1" aria-label="Mục lục báo cáo">
@@ -2060,7 +2060,7 @@ export function ReportsView({
                   key={item.id}
                   type="button"
                   onClick={() => scrollToSection(item.id)}
-                  className="w-full text-left px-2.5 py-1.5 text-xs text-[#334E68] hover:text-[#123B64] hover:bg-[#EAF3FC] rounded-md transition-colors cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 text-[13px] text-[#334E68] hover:text-[#123B64] hover:bg-[#EAF3FC] rounded-md transition-colors cursor-pointer"
                 >
                   {item.label}
                 </button>
@@ -2070,19 +2070,19 @@ export function ReportsView({
 
           {/* Quick Readiness & Print Settings */}
           <div className="bg-white border border-[#DCE5F0] rounded-lg p-4 space-y-3">
-            <div className="text-xs font-bold text-[#123B64]">Tóm tắt kiểm đếm</div>
-            <div className="space-y-2 text-xs">
+            <div className="text-[13px] font-bold text-[#123B64]">Tóm tắt kiểm đếm</div>
+            <div className="space-y-2 text-[13px]">
               <div className="flex items-center justify-between">
-                <span className="text-[#52667A]">Điểm quy đổi</span>
-                <span className="font-mono font-bold text-[#1976D2]">
+                <span className="text-[#475B70]">Điểm quy đổi</span>
+                <span className="font-mono font-bold text-[#1565C0]">
                   {report.score.finalScore100.toFixed(1)} / 100
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#52667A]">Tiêu chí thiếu / chờ N/A</span>
+                <span className="text-[#475B70]">Tiêu chí thiếu / chờ N/A</span>
                 <span
                   className={`font-mono font-semibold ${
-                    report.score.noDataCriteriaCount > 0 ? 'text-[#B45309]' : 'text-[#24966B]'
+                    report.score.noDataCriteriaCount > 0 ? 'text-[#B45309]' : 'text-[#1B7A56]'
                   }`}
                 >
                   {report.score.noDataCriteriaCount}
@@ -2090,10 +2090,10 @@ export function ReportsView({
               </div>
               {report.phamVi !== 'LIEN_DOI' && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[#52667A]">Liên đội thiếu hồ sơ</span>
+                  <span className="text-[#475B70]">Liên đội thiếu hồ sơ</span>
                   <span
                     className={`font-mono font-semibold ${
-                      report.missingLienDoiNames.length > 0 ? 'text-[#B45309]' : 'text-[#24966B]'
+                      report.missingLienDoiNames.length > 0 ? 'text-[#B45309]' : 'text-[#1B7A56]'
                     }`}
                   >
                     {report.missingLienDoiNames.length}
@@ -2109,18 +2109,18 @@ export function ReportsView({
                   setMissingSearch('');
                   setMissingModalOpen(true);
                 }}
-                className="w-full px-3 py-1.5 text-xs font-medium text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FCD34D] rounded-md cursor-pointer"
+                className="w-full px-3 py-1.5 text-[13px] font-medium text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FCD34D] rounded-md cursor-pointer"
               >
                 Rà soát danh sách thiếu
               </button>
             ) : (
-              <div className="flex items-center gap-1.5 text-xs text-[#24966B] font-medium">
+              <div className="flex items-center gap-1.5 text-[13px] text-[#1B7A56] font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Đủ dữ liệu tổng hợp
               </div>
             )}
 
             {report.childComparison.length > 12 && (
-              <label className="pt-2 border-t border-[#EAF0F7] flex items-start gap-2 cursor-pointer select-none text-xs text-[#334E68]">
+              <label className="pt-2 border-t border-[#EAF0F7] flex items-start gap-2 cursor-pointer select-none text-[13px] text-[#334E68]">
                 <input
                   type="checkbox"
                   checked={printFullUnitAppendix}
@@ -2133,7 +2133,7 @@ export function ReportsView({
           </div>
 
           {/* Quiet Platform Export Note */}
-          <div className="bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg p-3.5 text-[11px] leading-relaxed text-[#52667A]">
+          <div className="bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg p-3.5 text-xs leading-relaxed text-[#475B70]">
             <strong className="text-[#123B64]">Định dạng xuất bản:</strong> Tệp <strong>.xlsx</strong> gồm đủ 5 trang tính chi tiết; tệp <strong>.docx</strong> chuẩn thể thức hành chính và mở trực tiếp được trên <strong>Google Docs</strong>; trên Apps Script Web App hệ thống lưu thẳng vào Google Drive.
           </div>
         </aside>
@@ -2150,14 +2150,14 @@ export function ReportsView({
         <div className="space-y-4">
           {noDataCriteriaList.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#123B64]">
+              <div className="text-[13px] font-semibold text-[#123B64]">
                 Tiêu chí chưa có dữ liệu hoặc đang chờ xác nhận N/A ({noDataCriteriaList.length})
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {noDataCriteriaList.map((c) => (
                   <span
                     key={c.code}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#92400E]"
                   >
                     <strong className="font-mono">{c.code}</strong>
                     <span>{c.name}</span>
@@ -2170,25 +2170,25 @@ export function ReportsView({
           {report.missingLienDoiNames.length > 0 && (
             <div className="space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-[#123B64]">
+                <div className="text-[13px] font-semibold text-[#123B64]">
                   Liên đội chưa cập nhật hồ sơ tổ chức Đội ({filteredMissingLDs.length}/
                   {report.missingLienDoiNames.length})
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#647B92] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 text-[#475B70] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={missingSearch}
                       onChange={(e) => setMissingSearch(e.target.value)}
                       placeholder="Tìm Liên đội hoặc xã/phường..."
-                      className="pl-8 pr-3 py-1 text-xs border border-[#DCE5F0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
+                      className="pl-8 pr-3 py-1.5 text-sm border border-[#DCE5F0] rounded-md placeholder:text-[#576B80] focus:outline-none focus:ring-2 focus:ring-[#1976D2]"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleCopyMissingList}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-md cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-md cursor-pointer whitespace-nowrap"
                   >
                     <Copy className="w-3.5 h-3.5" /> Sao chép DS
                   </button>
@@ -2197,24 +2197,24 @@ export function ReportsView({
 
               <div className="max-h-72 overflow-y-auto border border-[#DCE5F0] rounded-lg p-3 bg-[#F8FAFD]">
                 {filteredMissingLDs.length === 0 ? (
-                  <div className="text-xs text-[#647B92] text-center py-4">
+                  <div className="text-sm text-[#475B70] text-center py-4">
                     Không có Liên đội nào khớp từ khóa tìm kiếm.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-[#12263A]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm text-[#12263A]">
                     {filteredMissingLDs.map((item, idx) => (
                       <div
                         key={item.lienDoiId}
-                        className="px-2.5 py-1.5 bg-white border border-[#E6EDF5] rounded flex items-start gap-2"
+                        className="px-2.5 py-2 bg-white border border-[#E6EDF5] rounded flex items-start gap-2"
                       >
-                        <span className="font-mono text-[11px] text-[#647B92] shrink-0 mt-0.5">
+                        <span className="font-mono text-xs text-[#576B80] shrink-0 mt-0.5">
                           {idx + 1}.
                         </span>
                         <div className="min-w-0">
                           <div className="font-medium truncate" title={item.tenLienDoi}>
                             {item.tenLienDoi}
                           </div>
-                          <div className="text-[11px] text-[#647B92] truncate">
+                          <div className="text-xs text-[#475B70] truncate">
                             {item.tenDonVi} · <span className="font-mono">{item.maLienDoi}</span>
                           </div>
                         </div>
@@ -2249,32 +2249,32 @@ export function ReportsView({
               ? wardNameById.get(viewingSavedReport.donViId || '') || viewingSavedReport.donViId || 'Xã/Phường'
               : ldNameById.get(viewingSavedReport.lienDoiId || '') || viewingSavedReport.lienDoiId || 'Liên đội';
           return (
-            <div className="space-y-4 text-xs">
+            <div className="space-y-4 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Điểm tại thời điểm lưu</div>
-                  <div className="text-base font-bold font-mono text-[#1976D2] mt-0.5">
+                  <div className="text-xs font-medium text-[#475B70]">Điểm tại thời điểm lưu</div>
+                  <div className="text-base font-bold font-mono text-[#1565C0] mt-0.5">
                     {typeof snap.finalScore100 === 'number' ? `${snap.finalScore100.toFixed(1)} / 100` : '—'}
                   </div>
                   {typeof snap.totalAchievedPoints === 'number' && (
-                    <div className="text-[11px] text-[#647B92] font-mono">
+                    <div className="text-xs text-[#576B80] font-mono">
                       Đạt {snap.totalAchievedPoints.toFixed(2)} / {snap.totalApplicableMaxPoints ?? 100} đ áp dụng
                     </div>
                   )}
                 </div>
                 <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Phạm vi &amp; Trạng thái</div>
+                  <div className="text-xs font-medium text-[#475B70]">Phạm vi &amp; Trạng thái</div>
                   <div className="font-semibold text-[#123B64] mt-0.5 truncate">{scopeLabel}</div>
                   <div className="mt-1">
                     <WorkflowStatusText status={viewingSavedReport.status} />
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-[#F5F8FC] border border-[#E6EDF5]">
-                  <div className="text-[11px] text-[#52667A]">Người lưu &amp; Thời gian</div>
+                  <div className="text-xs font-medium text-[#475B70]">Người lưu &amp; Thời gian</div>
                   <div className="font-medium text-[#12263A] mt-0.5 truncate">
                     {viewingSavedReport.updatedBy || viewingSavedReport.createdBy}
                   </div>
-                  <div className="text-[11px] text-[#647B92] mt-0.5">
+                  <div className="text-xs text-[#576B80] mt-0.5">
                     {new Date(viewingSavedReport.updatedAt || viewingSavedReport.createdAt).toLocaleString('vi-VN')}
                   </div>
                 </div>
@@ -2284,28 +2284,28 @@ export function ReportsView({
                 <div className="space-y-1.5">
                   <div className="font-semibold text-[#123B64]">Bảng số liệu chụp tại thời điểm lưu</div>
                   <div className="max-h-56 overflow-y-auto border border-[#DCE5F0] rounded-lg">
-                    <table className="w-full text-xs">
-                      <thead className="bg-[#F5F8FC] text-[#334E68] font-semibold sticky top-0">
+                    <table className="w-full text-sm">
+                      <thead className="bg-[#F5F8FC] text-[#334E68] text-[13px] font-semibold sticky top-0">
                         <tr>
-                          <th className="px-2.5 py-2 text-left">Mã</th>
-                          <th className="px-2.5 py-2 text-left">Chỉ tiêu</th>
-                          <th className="px-2.5 py-2 text-right">Kết quả</th>
-                          <th className="px-2.5 py-2 text-right">Tỷ lệ</th>
+                          <th className="px-3 py-2 text-left">Mã</th>
+                          <th className="px-3 py-2 text-left">Chỉ tiêu</th>
+                          <th className="px-3 py-2 text-right">Kết quả</th>
+                          <th className="px-3 py-2 text-right">Tỷ lệ</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EAF0F7]">
                         {snap.metrics.map((m) => (
                           <tr key={m.code}>
-                            <td className="px-2.5 py-1.5 font-mono font-semibold text-[#123B64]">{m.code}</td>
-                            <td className="px-2.5 py-1.5 text-[#12263A]">{m.label}</td>
-                            <td className="px-2.5 py-1.5 text-right font-mono">
+                            <td className="px-3 py-2 font-mono text-[13px] font-semibold text-[#123B64]">{m.code}</td>
+                            <td className="px-3 py-2 text-[#12263A]">{m.label}</td>
+                            <td className="px-3 py-2 text-right font-mono">
                               {m.value !== null && m.value !== undefined
                                 ? m.denominator !== null && m.denominator !== undefined
                                   ? `${m.value.toLocaleString('vi-VN')}/${m.denominator.toLocaleString('vi-VN')}`
                                   : m.value.toLocaleString('vi-VN')
                                 : 'Chưa cập nhật'}
                             </td>
-                            <td className="px-2.5 py-1.5 text-right font-mono">
+                            <td className="px-3 py-2 text-right font-mono">
                               {m.ratioPercent !== null && m.ratioPercent !== undefined ? `${m.ratioPercent}%` : '—'}
                             </td>
                           </tr>
@@ -2323,7 +2323,7 @@ export function ReportsView({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#DCE5F0] flex flex-wrap items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[#DCE5F0] flex flex-wrap items-center justify-between gap-2 text-[13px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -2331,7 +2331,7 @@ export function ReportsView({
                     onClick={() => void handleExportFromSavedReport(viewingSavedReport, 'DOCX')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-lg cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5 text-[#1976D2]" /> Tải Word (.docx)
+                    <FileText className="w-3.5 h-3.5 text-[#1565C0]" /> Tải Word (.docx)
                   </button>
                   <button
                     type="button"
@@ -2339,7 +2339,7 @@ export function ReportsView({
                     onClick={() => void handleExportFromSavedReport(viewingSavedReport, 'XLSX')}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-[#123B64] bg-white hover:bg-[#EAF3FC] border border-[#DCE5F0] rounded-lg cursor-pointer"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#24966B]" /> Tải Excel (.xlsx)
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#1B7A56]" /> Tải Excel (.xlsx)
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
@@ -2374,13 +2374,13 @@ export function ReportsView({
         maxWidth="max-w-md"
       >
         {deleteConfirmReport && (
-          <div className="space-y-4 text-xs">
+          <div className="space-y-4 text-sm">
             <p className="text-[#12263A] leading-relaxed">
               Bạn có chắc chắn muốn xóa bản báo cáo{' '}
               <strong className="font-mono text-[#123B64]">{deleteConfirmReport.baoCaoId}</strong> (
               <strong>{deleteConfirmReport.tieuDe}</strong>) khỏi danh sách lưu trữ?
             </p>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#DCE5F0] text-[13px]">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmReport(null)}

@@ -2438,10 +2438,10 @@ export default function App() {
         </div>
         <div className="min-w-0">
           <div className="text-sm font-bold leading-tight truncate">Công tác Đội TP Cần Thơ</div>
-          <div className="text-[11px] text-white/75 truncate flex items-center gap-1.5">
+          <div className="text-xs text-white/80 truncate flex items-center gap-1.5 mt-0.5">
             <span>Năm học {db.schoolYear}</span>
             {isReadOnlyYear && (
-              <span className="px-1.5 py-0.2 bg-[#F59E0B]/25 text-[#FCD34D] rounded text-[10px] font-semibold">
+              <span className="px-1.5 py-0.5 bg-[#F59E0B]/25 text-[#FCD34D] rounded text-xs font-semibold">
                 Chỉ xem
               </span>
             )}
@@ -2453,7 +2453,7 @@ export default function App() {
       <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="px-2.5 mb-1.5 text-[11px] font-medium text-white/50">
+            <div className="px-2.5 mb-1.5 text-xs font-semibold text-white/75 tracking-wide">
               {group.label}
             </div>
             <div className="space-y-0.5">
@@ -2469,13 +2469,13 @@ export default function App() {
                       setActiveNav(item.key);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm transition-colors cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-[#1976D2] text-white font-semibold'
-                        : 'text-white/82 hover:bg-white/10 hover:text-white'
+                        : 'text-white/90 hover:bg-white/12 hover:text-white'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0 opacity-90" />
+                    <Icon className="w-4 h-4 shrink-0 opacity-95" />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
@@ -2486,7 +2486,7 @@ export default function App() {
       </nav>
 
       {/* Bottom school year info */}
-      <div className="px-4 py-3 border-t border-white/12 text-[11px] text-white/65 shrink-0">
+      <div className="px-4 py-3 border-t border-white/12 text-xs text-white/75 shrink-0">
         Đội TNTP Hồ Chí Minh · TP Cần Thơ
       </div>
     </div>
@@ -2555,7 +2555,7 @@ export default function App() {
             {/* Bộ chọn cặp Năm học của học sinh (VD: 2025-2026, 2026-2027) */}
             <div className="flex items-center gap-1.5">
               <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[13px] font-medium ${
                   isReadOnlyYear
                     ? 'bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]'
                     : 'bg-[#EAF3FC] border-[#C8DDF3] text-[#123B64]'
@@ -2590,7 +2590,7 @@ export default function App() {
                     setNextAcademicYearInput(`${curStart + 1}-${curStart + 2}`);
                     setYearModalOpen(true);
                   }}
-                  className="hidden xl:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-md cursor-pointer whitespace-nowrap"
+                  className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-md cursor-pointer whitespace-nowrap"
                 >
                   <PlusCircle className="w-3.5 h-3.5 text-[#1976D2]" />
                   <span>Năm học mới</span>
@@ -2601,10 +2601,10 @@ export default function App() {
             <div className="hidden md:flex items-center gap-2 text-right min-w-0">
               <UserCircle2 className="w-5 h-5 text-[#1976D2] shrink-0" />
               <div className="min-w-0 leading-tight">
-                <div className="text-xs font-semibold text-[#123B64] truncate max-w-[200px]">
+                <div className="text-[13px] font-semibold text-[#123B64] truncate max-w-[200px]">
                   {activeUser.fullName}
                 </div>
-                <div className="text-[11px] text-[#52667A] truncate max-w-[200px]">
+                <div className="text-xs text-[#475B70] truncate max-w-[200px]">
                   {activeUser.roles.map((r) => ROLE_LABELS[r]).join(', ')}
                 </div>
               </div>
@@ -2618,7 +2618,7 @@ export default function App() {
                   setConfirmPassword('');
                   setPwdModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-md cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-[#123B64] bg-white hover:bg-[#F5F8FC] border border-[#DCE5F0] rounded-md cursor-pointer whitespace-nowrap"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Đổi mật khẩu</span>
@@ -2626,7 +2626,7 @@ export default function App() {
             )}
             <button
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-md cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-md cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Đăng xuất</span>
@@ -2637,7 +2637,7 @@ export default function App() {
         {/* Main Content */}
         <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto space-y-5">
           {isReadOnlyYear && (
-            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#92400E]">
+            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[#92400E]">
               <div className="flex items-start gap-2.5">
                 <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
                 <div>
@@ -2657,7 +2657,7 @@ export default function App() {
           {activeUser.mustChangePassword &&
             activeUser.passwordHash &&
             (activeUser.email || '').trim().toLowerCase() !== OWNER_SUPER_ADMIN_EMAIL && (
-            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#92400E]">
+            <div className="bg-[#FFFBEB] border border-[#FCD34D] rounded-lg px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px] text-[#92400E]">
               <span>
                 Tài khoản <strong className="font-mono">{activeUser.username}</strong> đang dùng mật khẩu mặc định. Vui lòng đổi mật khẩu để bảo mật dữ liệu Liên đội.
               </span>
@@ -2669,7 +2669,7 @@ export default function App() {
                   setConfirmPassword('');
                   setPwdModalOpen(true);
                 }}
-                className="px-3 py-1 bg-[#B45309] text-white font-medium rounded-md hover:bg-[#92400E] cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                className="px-3 py-1.5 bg-[#B45309] text-white font-medium rounded-md hover:bg-[#92400E] cursor-pointer whitespace-nowrap self-start sm:self-auto"
               >
                 Đổi mật khẩu ngay
               </button>
@@ -2679,7 +2679,7 @@ export default function App() {
 
           <Suspense
             fallback={
-              <div className="bg-white border border-[#DCE5F0] rounded-lg p-8 text-center text-xs text-[#52667A]">
+              <div className="bg-white border border-[#DCE5F0] rounded-lg p-8 text-center text-sm text-[#475B70]">
                 Đang tải phân hệ làm việc...
               </div>
             }
@@ -2846,13 +2846,13 @@ export default function App() {
             e.preventDefault();
             handleActivateCurrentSchoolYear(nextAcademicYearInput);
           }}
-          className="space-y-4 text-xs"
+          className="space-y-4 text-sm"
         >
-          <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg p-3 text-[#123B64]">
+          <div className="bg-[#EAF3FC] border border-[#C8DDF3] rounded-lg p-3 text-[13px] text-[#123B64] leading-relaxed">
             Năm học hiện hành đang áp dụng: <strong className="font-mono">{currentSchoolYear}</strong>. Khi chuyển sang năm học mới, toàn bộ số liệu và cấu hình miễn trừ N/A của năm học trước vẫn được giữ nguyên để tra cứu.
           </div>
           <div>
-            <label className="block font-medium text-[#52667A] mb-1">
+            <label className="block text-[13px] font-medium text-[#475B70] mb-1">
               Cặp Năm học mới (định dạng YYYY-YYYY, năm sau = năm trước + 1) *
             </label>
             <input
@@ -2867,13 +2867,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setYearModalOpen(false)}
-              className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] border border-[#DCE5F0] rounded-lg cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-4 py-2 font-semibold text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
             >
               Kích hoạt Năm học hiện hành
             </button>
@@ -2892,18 +2892,18 @@ export default function App() {
             e.preventDefault();
             void handleChangeOwnPasswordSubmit();
           }}
-          className="space-y-3 text-xs"
+          className="space-y-3.5 text-sm"
         >
-          <p className="text-[#52667A]">
+          <p className="text-[13px] text-[#475B70]">
             Tài khoản: <strong className="font-mono text-[#123B64]">{activeUser.username || activeUser.email}</strong>
           </p>
           {pwdError && (
-            <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] px-3 py-2 rounded-lg">
+            <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] px-3 py-2 rounded-lg text-[13px]">
               {pwdError}
             </div>
           )}
           <div>
-            <label className="block font-medium text-[#52667A] mb-1">Mật khẩu hiện tại</label>
+            <label className="block text-[13px] font-medium text-[#475B70] mb-1">Mật khẩu hiện tại</label>
             <input
               type="password"
               value={curPassword}
@@ -2912,7 +2912,7 @@ export default function App() {
             />
           </div>
           <div>
-            <label className="block font-medium text-[#52667A] mb-1">Mật khẩu mới (tối thiểu 8 ký tự)</label>
+            <label className="block text-[13px] font-medium text-[#475B70] mb-1">Mật khẩu mới (tối thiểu 8 ký tự)</label>
             <input
               type="password"
               value={nextPassword}
@@ -2921,7 +2921,7 @@ export default function App() {
             />
           </div>
           <div>
-            <label className="block font-medium text-[#52667A] mb-1">Nhập lại mật khẩu mới</label>
+            <label className="block text-[13px] font-medium text-[#475B70] mb-1">Nhập lại mật khẩu mới</label>
             <input
               type="password"
               value={confirmPassword}
@@ -2933,13 +2933,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setPwdModalOpen(false)}
-              className="px-4 py-2 border border-[#DCE5F0] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] border border-[#DCE5F0] rounded-lg cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-4 py-2 font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
             >
               Lưu mật khẩu mới
             </button>

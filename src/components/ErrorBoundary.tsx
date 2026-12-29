@@ -33,10 +33,10 @@ export class ErrorBoundary extends React.Component<
             <h1 className="text-lg font-bold text-[#123B64]">
               Đã xảy ra lỗi kết nối hoặc hiển thị
             </h1>
-            <p className="text-sm text-[#52667A]">
+            <p className="text-sm text-[#475B70]">
               Vui lòng tải lại trang hoặc kiểm tra quyền truy cập Firebase Firestore.
             </p>
-            <pre className="text-xs font-mono bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg p-3 overflow-auto max-h-40 text-[#991B1B]">
+            <pre className="text-[13px] font-mono bg-[#F8FAFD] border border-[#DCE5F0] rounded-lg p-3 overflow-auto max-h-40 text-[#991B1B]">
               {this.state.message}
             </pre>
             <button

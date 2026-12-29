@@ -157,21 +157,40 @@ export function UnitDirectoryPanel({
   // Self-create / Add modal state
   const [createOpen, setCreateOpen] = useState(false);
   const [createKind, setCreateKind] = useState<'LIEN_DOI' | 'DON_VI'>('LIEN_DOI');
-  const [dvForm, setDvForm] = useState({
+  const [dvForm, setDvForm] = useState<{
+    maDonVi: string;
+    tenDonVi: string;
+    loaiDonVi: 'PHUONG' | 'XA';
+    nguoiPhuTrach: string;
+    emailLienHe: string;
+    soLienDoiKeHoach: number | '';
+    ghiChu: string;
+  }>({
     maDonVi: '',
     tenDonVi: '',
-    loaiDonVi: 'PHUONG' as 'PHUONG' | 'XA',
+    loaiDonVi: 'PHUONG',
     nguoiPhuTrach: '',
     emailLienHe: '',
     soLienDoiKeHoach: 1,
     ghiChu: '',
   });
-  const [ldForm, setLdForm] = useState({
+  const [ldForm, setLdForm] = useState<{
+    maLienDoi: string;
+    donViId: string;
+    tenLienDoi: string;
+    tenTruong: string;
+    capHoc: 'TIEU_HOC' | 'THCS' | 'LIEN_CAP';
+    giaoVienTPT: string;
+    emailTPT: string;
+    tongSoThieuNhi: number | '';
+    soChiDoi: number | '';
+    ghiChu: string;
+  }>({
     maLienDoi: '',
     donViId: '',
     tenLienDoi: '',
     tenTruong: '',
-    capHoc: 'TIEU_HOC' as 'TIEU_HOC' | 'THCS' | 'LIEN_CAP',
+    capHoc: 'TIEU_HOC',
     giaoVienTPT: '',
     emailTPT: '',
     tongSoThieuNhi: 0,
@@ -718,7 +737,15 @@ export function UnitDirectoryPanel({
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                       {(l.tongSoThieuNhi || 0).toLocaleString('vi-VN')}
                     </td>
-                    <td className="px-4 py-2.5 text-center text-[13px] text-[#1B7A56] font-medium">{l.recordStatus}</td>
+                    <td className="px-4 py-2.5 text-center text-[13px] text-[#1B7A56] font-medium">
+                      {l.recordStatus === 'ACTIVE'
+                        ? 'Đang hoạt động'
+                        : l.recordStatus === 'MERGED'
+                        ? 'Đã sáp nhập'
+                        : l.recordStatus === 'ARCHIVED'
+                        ? 'Đã lưu trữ'
+                        : 'Chờ duyệt'}
+                    </td>
                   </tr>
                 ))}
                 {filteredSchools.length === 0 && (
@@ -753,7 +780,9 @@ export function UnitDirectoryPanel({
                     <td className="px-4 py-2.5 font-medium text-[#12263A]">{dv.tenDonVi}</td>
                     <td className="px-4 py-2.5 text-center text-[#475B70]">{dv.loaiDonVi === 'XA' ? 'Xã' : 'Phường'}</td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">{dv.soLienDoiKeHoach}</td>
-                    <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{dv.sapNhapTuId || '—'}</td>
+                    <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">
+                      {dv.sapNhapTuId ? donViMap[dv.sapNhapTuId] || dv.sapNhapTuId : '—'}
+                    </td>
                     <td className="px-4 py-2.5 text-center text-[13px] font-medium">
                       <span
                         className={
@@ -764,7 +793,13 @@ export function UnitDirectoryPanel({
                             : 'text-[#B45309]'
                         }
                       >
-                        {dv.recordStatus}
+                        {dv.recordStatus === 'ACTIVE'
+                          ? 'Đang hoạt động'
+                          : dv.recordStatus === 'MERGED'
+                          ? 'Đã sáp nhập'
+                          : dv.recordStatus === 'ARCHIVED'
+                          ? 'Đã lưu trữ'
+                          : 'Chờ duyệt'}
                       </span>
                     </td>
                   </tr>
@@ -844,7 +879,8 @@ export function UnitDirectoryPanel({
                         <td className="px-4 py-2.5 font-mono text-[13px] text-[#576B80]">{l.maLienDoi}</td>
                         <td className="px-4 py-2.5 font-medium text-[#12263A]">{l.tenLienDoi}</td>
                         <td className="px-4 py-2.5 text-[#475B70]">
-                          {donViMap[l.donViId] || l.donViId} · {l.capHoc}
+                          {donViMap[l.donViId] || l.donViId} ·{' '}
+                          {l.capHoc === 'TIEU_HOC' ? 'Tiểu học' : l.capHoc === 'THCS' ? 'THCS' : 'Liên cấp'}
                           {l.giaoVienTPT ? ` · TPT: ${l.giaoVienTPT}` : ''}
                         </td>
                         <td className="px-4 py-2.5 text-right">
@@ -901,8 +937,8 @@ export function UnitDirectoryPanel({
 
           <div className="text-[13px] text-[#475B70] bg-[#F5F8FC] border border-[#DCE5F0] rounded-lg px-3 py-2 leading-relaxed">
             {isCity
-              ? 'Tài khoản cấp thành phố thêm mới sẽ kích hoạt ACTIVE ngay trong danh mục chính thức.'
-              : 'Đơn vị cơ sở tự khai sẽ được lưu ở trạng thái CHỜ DUYỆT để Hội đồng Đội TP kiểm tra trước khi tính vào mẫu số 1.1.'}
+              ? 'Tài khoản cấp thành phố thêm mới sẽ kích hoạt ngay trong danh mục chính thức.'
+              : 'Đơn vị cơ sở tự khai sẽ được lưu ở trạng thái Chờ duyệt để Hội đồng Đội TP kiểm tra trước khi tính vào mẫu số 1.1.'}
           </div>
 
           {createKind === 'DON_VI' ? (
@@ -932,7 +968,26 @@ export function UnitDirectoryPanel({
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-[#475B70] mb-1">Số Liên đội kế hoạch</label>
-                <input className={inputCls} type="number" min={0} value={dvForm.soLienDoiKeHoach} onChange={(e) => setDvForm({ ...dvForm, soLienDoiKeHoach: Number(e.target.value) })} />
+                <input
+                  className={`${inputCls} font-mono tabular-nums`}
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={dvForm.soLienDoiKeHoach}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === '') {
+                      setDvForm({ ...dvForm, soLienDoiKeHoach: '' });
+                      return;
+                    }
+                    const parsed = parseInt(v, 10);
+                    setDvForm({ ...dvForm, soLienDoiKeHoach: Number.isNaN(parsed) ? '' : Math.max(0, parsed) });
+                  }}
+                  onBlur={() => {
+                    if (dvForm.soLienDoiKeHoach === '') setDvForm({ ...dvForm, soLienDoiKeHoach: 0 });
+                  }}
+                />
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-[13px] font-medium text-[#475B70] mb-1">Ghi chú / căn cứ phát sinh</label>
@@ -982,11 +1037,49 @@ export function UnitDirectoryPanel({
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-[#475B70] mb-1">Tổng số thiếu nhi (nếu có)</label>
-                <input className={inputCls} type="number" min={0} value={ldForm.tongSoThieuNhi} onChange={(e) => setLdForm({ ...ldForm, tongSoThieuNhi: Number(e.target.value) })} />
+                <input
+                  className={`${inputCls} font-mono tabular-nums`}
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={ldForm.tongSoThieuNhi}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === '') {
+                      setLdForm({ ...ldForm, tongSoThieuNhi: '' });
+                      return;
+                    }
+                    const parsed = parseInt(v, 10);
+                    setLdForm({ ...ldForm, tongSoThieuNhi: Number.isNaN(parsed) ? '' : Math.max(0, parsed) });
+                  }}
+                  onBlur={() => {
+                    if (ldForm.tongSoThieuNhi === '') setLdForm({ ...ldForm, tongSoThieuNhi: 0 });
+                  }}
+                />
               </div>
               <div>
                 <label className="block text-[13px] font-medium text-[#475B70] mb-1">Số Chi đội</label>
-                <input className={inputCls} type="number" min={0} value={ldForm.soChiDoi} onChange={(e) => setLdForm({ ...ldForm, soChiDoi: Number(e.target.value) })} />
+                <input
+                  className={`${inputCls} font-mono tabular-nums`}
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={ldForm.soChiDoi}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === '') {
+                      setLdForm({ ...ldForm, soChiDoi: '' });
+                      return;
+                    }
+                    const parsed = parseInt(v, 10);
+                    setLdForm({ ...ldForm, soChiDoi: Number.isNaN(parsed) ? '' : Math.max(0, parsed) });
+                  }}
+                  onBlur={() => {
+                    if (ldForm.soChiDoi === '') setLdForm({ ...ldForm, soChiDoi: 0 });
+                  }}
+                />
               </div>
             </div>
           )}
@@ -1067,8 +1160,12 @@ export function UnitDirectoryPanel({
                         <td className="px-3 py-1.5 font-mono text-[#576B80]">{i + 1}</td>
                         <td className="px-3 py-1.5">{r.tenDonVi}</td>
                         <td className="px-3 py-1.5 font-medium">{r.tenLienDoi}</td>
-                        <td className="px-3 py-1.5 text-center">{r.capHoc}</td>
-                        <td className="px-3 py-1.5 text-right font-mono">{r.tongSoThieuNhi}</td>
+                        <td className="px-3 py-1.5 text-center">
+                          {r.capHoc === 'TIEU_HOC' ? 'Tiểu học' : r.capHoc === 'THCS' ? 'THCS' : 'Liên cấp'}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono tabular-nums">
+                          {r.tongSoThieuNhi.toLocaleString('vi-VN')}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

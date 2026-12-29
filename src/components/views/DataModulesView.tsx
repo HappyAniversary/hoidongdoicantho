@@ -50,7 +50,7 @@ const MODULE_META: Record<DataModuleKey, ModuleMeta> = {
   'don-vi': {
     title: '4. Danh mục đơn vị xã/phường & Liên đội',
     tableName: 'LIEN_DOI',
-    guide: 'Mỗi đơn vị và Liên đội có khóa chính bất biến (DV-, LD-). Không dùng tên đơn vị làm khóa chính; hỗ trợ theo dõi lịch sử sáp nhập qua trường sapNhapTuId.',
+    guide: 'Mỗi đơn vị và Liên đội có mã định danh cố định (DV-, LD-). Không dùng tên đơn vị làm khóa chính; hỗ trợ theo dõi lịch sử sáp nhập đơn vị hành chính.',
   },
   'to-chuc-doi': {
     title: '5. Quản lý tổ chức Đội',
@@ -71,7 +71,7 @@ const MODULE_META: Record<DataModuleKey, ModuleMeta> = {
     title: '8. Sân chơi Trung ương (Tiêu chí 2.2)',
     tableName: 'THAM_GIA_SAN_CHOI',
     guide: 'Áp dụng quy tắc bắt buộc tiêu chí 2.2: 01 học sinh chỉ tính 01 lượt trong CÙNG sân chơi (chống trùng giữa vòng/bài/buổi/chuyển trường); KHÔNG lọc trùng giữa các sân chơi khác nhau.',
-    privacyNote: 'Chỉ sử dụng mã ẩn danh maHocSinhAnDanh (ví dụ HS-A001). Không nhập họ tên, ngày sinh hay CCCD thật của trẻ em.',
+    privacyNote: 'Chỉ sử dụng mã học sinh ẩn danh (ví dụ HS-A001). Không nhập họ tên, ngày sinh hay CCCD thật của trẻ em.',
   },
   'ren-luyen': {
     title: '9. Chương trình Rèn luyện đội viên & Dự bị',
@@ -93,7 +93,7 @@ const MODULE_META: Record<DataModuleKey, ModuleMeta> = {
   'kiem-tra': {
     title: '12. Kiểm tra & hỗ trợ Liên đội',
     tableName: 'KIEM_TRA',
-    guide: 'Cán bộ kiểm tra (AUDITOR) và Hội đồng Đội các cấp ghi nhận đợt kiểm tra, hạn chế tồn tại và theo dõi tiến độ khắc phục (tiêu chí 6.3).',
+    guide: 'Cán bộ kiểm tra và Hội đồng Đội các cấp ghi nhận đợt kiểm tra, hạn chế tồn tại và theo dõi tiến độ khắc phục (tiêu chí 6.3).',
   },
   'doi-moi': {
     title: '13. Đổi mới & hiệu quả nổi bật',
@@ -101,6 +101,108 @@ const MODULE_META: Record<DataModuleKey, ModuleMeta> = {
     guide: 'Ghi nhận sáng kiến, mô hình chuyển đổi số và khả năng nhân rộng phục vụ tiêu chí 8.1, 8.2 và 8.3.',
   },
 };
+
+const TABLE_DISPLAY_NAMES: Record<string, string> = {
+  LIEN_DOI: 'Danh mục Liên đội / Trường học',
+  DON_VI: 'Danh mục Đơn vị Xã / Phường',
+  TO_CHUC_DOI: 'Quản lý tổ chức Đội',
+  HOAT_DONG: 'Quản lý hoạt động Đội',
+  THAM_GIA: 'Số liệu tham gia định kỳ',
+  SAN_CHOI_TW: 'Danh mục Sân chơi Trung ương',
+  THAM_GIA_SAN_CHOI: 'Lượt tham gia Sân chơi Trung ương',
+  REN_LUYEN: 'Rèn luyện đội viên & Dự bị',
+  HO_TRO: 'Chăm sóc & hỗ trợ thiếu nhi',
+  QUYEN_TRE_EM: 'Quyền tham gia trẻ em',
+  BAO_VE_TRE_EM: 'Công tác bảo vệ trẻ em',
+  KIEM_TRA: 'Kiểm tra & hỗ trợ Liên đội',
+  DOI_MOI: 'Mô hình đổi mới & sáng tạo',
+};
+
+const NHOM_HOAT_DONG_LABELS: Record<string, string> = {
+  GIAO_DUC_TRUYEN_THONG: 'Giáo dục truyền thống',
+  HOC_TAP_SANG_TAO: 'Học tập sáng tạo',
+  KY_NANG_THE_LUC: 'Kỹ năng & thể lực',
+  TINH_NGUYEN_CONG_DONG: 'Tình nguyện cộng đồng',
+  QUOC_TE_HOI_NHAP: 'Hội nhập quốc tế',
+  KHAC: 'Hoạt động khác',
+};
+
+const LINH_VUC_DOI_MOI_LABELS: Record<string, string> = {
+  CHUYEN_DOI_SO: 'Chuyển đổi số',
+  PHUONG_PHAP_GIAO_DUC: 'Phương pháp giáo dục',
+  MO_HINH_SINH_HOAT: 'Mô hình sinh hoạt',
+  CHAM_SOC_BAO_VE_TE: 'Chăm sóc, bảo vệ trẻ em',
+  TRUYEN_THONG: 'Truyền thông',
+};
+
+const CAP_CONG_NHAN_LABELS: Record<string, string> = {
+  CHUA: 'Chưa công nhận',
+  CO_SO: 'Cấp cơ sở',
+  XA_PHUONG: 'Cấp Xã/Phường',
+  THANH_PHO: 'Cấp Thành phố',
+  TRUNG_UONG: 'Cấp Trung ương',
+};
+
+const LOAI_KIEM_TRA_LABELS: Record<string, string> = {
+  DINH_KY: 'Định kỳ',
+  CHUYEN_DE: 'Chuyên đề',
+  DOT_XUAT: 'Đột xuất',
+  HO_TRO_TRUC_TIEP: 'Hỗ trợ trực tiếp',
+};
+
+const RECORD_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Đang hoạt động',
+  INACTIVE: 'Chờ duyệt',
+  MERGED: 'Đã sáp nhập',
+  ARCHIVED: 'Đã lưu trữ',
+};
+
+const CAP_HOC_LABELS: Record<string, string> = {
+  TIEU_HOC: 'Tiểu học',
+  THCS: 'THCS',
+  LIEN_CAP: 'Liên cấp',
+};
+
+const LOAI_DON_VI_LABELS: Record<string, string> = {
+  THANH_PHO: 'Thành phố',
+  PHUONG: 'Phường',
+  XA: 'Xã',
+};
+
+const KY_BAO_CAO_LABELS: Record<string, string> = {
+  HK1: 'Học kỳ I',
+  HK2: 'Học kỳ II',
+  CA_NAM: 'Cả năm',
+  DAU_NAM: 'Đầu năm',
+  GIUA_NAM: 'Giữa năm',
+};
+
+const NUMERIC_FIELDS_BY_TABLE: Record<string, string[]> = {
+  TO_CHUC_DOI: ['soChiDoi', 'soChiDoiManh', 'soLopNhiDong', 'soDoiVien', 'soNhiDong', 'soDoiVienMoiKetNap'],
+  HOAT_DONG: ['soLuotThamGia'],
+  THAM_GIA: ['soThieuNhiThamGiaDinhKy', 'tongSoThieuNhiLienDoi', 'soLuotSinhHoatSao', 'soLuotSinhHoatChiDoi', 'soThieuNhiThamGiaKyNangSong'],
+  THAM_GIA_SAN_CHOI: ['soBuoiThamGia'],
+  REN_LUYEN: ['tongDoiVienDangKyRLDV', 'soDoiVienHoanThanhRLDV', 'tongNhiDongDangKyDuBi', 'soNhiDongHoanThanhDuBi', 'soChuyenHieuDuocCap', 'soChauNgoanBacHoCapLD', 'soChauNgoanBacHoCapTP', 'soDoiVienTieuBieu'],
+  HO_TRO: ['tongThieuNhiKhoKhanCanHoTro', 'soThieuNhiDuocHoTro', 'soHocBongTraoTang', 'tongGiaTriHoTroVND', 'soCongTrinhMangNon', 'soMoHinhGiupBanDenTruong', 'soThieuNhiDuocChamSocSucKhoe'],
+  QUYEN_TRE_EM: ['soDienDanTreEm', 'soLuotTreEmThamGiaDienDan', 'soKienNghiTiepNhan', 'soKienNghiDaGiaiQuyet', 'soHoatDongTuyenTruyenLuatTE'],
+  BAO_VE_TRE_EM: ['soChuyenDePhongChongXamHai', 'soChuyenDeAnToanMang', 'soChuyenDePhongChongDuoiNuoc', 'soThieuNhiDuocTapHuanBaoVe', 'soVuViecCanCanThiep', 'soVuViecDaChuyenXuLyDungHan'],
+};
+
+function formatDateVN(value: unknown): string {
+  const s = String(value ?? '').trim();
+  if (!s) return '—';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return s;
+}
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export function DataModulesView({
   moduleKey,
@@ -154,6 +256,14 @@ export function DataModulesView({
     });
     return m;
   }, [db.DON_VI]);
+
+  const sanChoiMap = useMemo(() => {
+    const m: Record<string, string> = {};
+    db.SAN_CHOI_TW.forEach((sc) => {
+      m[sc.sanChoiId] = sc.tenSanChoi;
+    });
+    return m;
+  }, [db.SAN_CHOI_TW]);
 
   const writableLienDois = useMemo(
     () => db.LIEN_DOI.filter((l) => l.recordStatus === 'ACTIVE' && canWriteLienDoi(user, l.lienDoiId, l.donViId)),
@@ -253,14 +363,28 @@ export function DataModulesView({
       const q = search.toLowerCase();
       const ldName = row.lienDoiId ? (lienDoiMap[String(row.lienDoiId)] || '').toLowerCase() : '';
       const dvName = row.donViId ? (donViMap[String(row.donViId)] || '').toLowerCase() : '';
-      return JSON.stringify(row).toLowerCase().includes(q) || ldName.includes(q) || dvName.includes(q);
+      const scName = row.sanChoiId ? (sanChoiMap[String(row.sanChoiId)] || '').toLowerCase() : '';
+      const nhomHD = row.nhomHoatDong ? (NHOM_HOAT_DONG_LABELS[String(row.nhomHoatDong)] || '').toLowerCase() : '';
+      const linhVuc = row.linhVuc ? (LINH_VUC_DOI_MOI_LABELS[String(row.linhVuc)] || '').toLowerCase() : '';
+      const loaiKT = row.loaiKiemTra ? (LOAI_KIEM_TRA_LABELS[String(row.loaiKiemTra)] || '').toLowerCase() : '';
+      const capCN = row.daDuocCongNhanCap ? (CAP_CONG_NHAN_LABELS[String(row.daDuocCongNhanCap)] || '').toLowerCase() : '';
+      return (
+        JSON.stringify(row).toLowerCase().includes(q) ||
+        ldName.includes(q) ||
+        dvName.includes(q) ||
+        scName.includes(q) ||
+        nhomHD.includes(q) ||
+        linhVuc.includes(q) ||
+        loaiKT.includes(q) ||
+        capCN.includes(q)
+      );
     });
-  }, [activeTableInfo, statusFilter, search, lienDoiMap, donViMap]);
+  }, [activeTableInfo, statusFilter, search, lienDoiMap, donViMap, sanChoiMap]);
 
   function openNewForm() {
     if (activeTableInfo.table === 'DON_VI' || activeTableInfo.table === 'SAN_CHOI_TW' || activeTableInfo.table === 'LIEN_DOI') {
       if (!user.roles.some((r) => ['SUPER_ADMIN', 'CITY_ADMIN'].includes(r))) {
-        onNotify('error', 'Chỉ Hội đồng Đội thành phố (CITY_ADMIN) hoặc SUPER_ADMIN được thêm danh mục gốc.');
+        onNotify('error', 'Chỉ Hội đồng Đội Thành phố hoặc Quản trị hệ thống mới có quyền thêm danh mục gốc.');
         return;
       }
     } else if (writableLienDois.length === 0) {
@@ -268,14 +392,20 @@ export function DataModulesView({
       return;
     }
     const defaultLD = writableLienDois[0]?.lienDoiId || db.LIEN_DOI[0]?.lienDoiId || '';
+    const defaultSC =
+      db.SAN_CHOI_TW.find(
+        (sc) => sc.recordStatus === 'ACTIVE' && matchesRecordSchoolYear(sc.schoolYear, db.schoolYear)
+      )?.sanChoiId ||
+      db.SAN_CHOI_TW[0]?.sanChoiId ||
+      'SC-01';
     setEditingRow(null);
-    setFormState(buildDefaultForm(activeTableInfo.table, defaultLD, ldToDonViMap[defaultLD] || ''));
+    setFormState(buildDefaultForm(activeTableInfo.table, defaultLD, ldToDonViMap[defaultLD] || '', defaultSC));
     setFormOpen(true);
   }
 
   function openEditForm(row: Record<string, unknown>) {
     if (activeTableInfo.hasWorkflow && row.status === 'LOCKED') {
-      onNotify('error', 'Bản ghi đã khóa số liệu (LOCKED). Hãy mở khóa có lý do trước khi chỉnh sửa.');
+      onNotify('error', 'Bản ghi đã khóa số liệu. Hãy mở khóa có lý do trước khi chỉnh sửa.');
       return;
     }
     const next: Record<string, string | number | boolean> = {};
@@ -290,45 +420,57 @@ export function DataModulesView({
   }
 
   function handleSubmitForm(mode: 'DRAFT' | 'SUBMITTED') {
-    const ldId = String(formState.lienDoiId || '');
-    const dvId = String(formState.donViId || ldToDonViMap[ldId] || '');
+    const normalizedForm: Record<string, string | number | boolean> = { ...formState };
+    for (const numKey of NUMERIC_FIELDS_BY_TABLE[activeTableInfo.table] || []) {
+      const raw = normalizedForm[numKey];
+      const parsed = raw === '' || raw === undefined || raw === null ? 0 : Number(raw);
+      normalizedForm[numKey] = Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : 0;
+    }
+    if (activeTableInfo.table === 'HOAT_DONG' && normalizedForm.ngayBatDau) {
+      if (!normalizedForm.ngayKetThuc || String(normalizedForm.ngayKetThuc) < String(normalizedForm.ngayBatDau)) {
+        normalizedForm.ngayKetThuc = normalizedForm.ngayBatDau;
+      }
+    }
+
+    const ldId = String(normalizedForm.lienDoiId || '');
+    const dvId = String(normalizedForm.donViId || ldToDonViMap[ldId] || '');
     if (activeTableInfo.hasWorkflow && !ldId) {
       onNotify('error', 'Vui lòng chọn Liên đội báo cáo.');
       return;
     }
     // Validate domain rules
-    if (activeTableInfo.table === 'TO_CHUC_DOI' && Number(formState.soChiDoiManh) > Number(formState.soChiDoi)) {
+    if (activeTableInfo.table === 'TO_CHUC_DOI' && Number(normalizedForm.soChiDoiManh) > Number(normalizedForm.soChiDoi)) {
       onNotify('error', 'Lỗi kiểm tra dữ liệu: Số Chi đội mạnh không được lớn hơn tổng số Chi đội.');
       return;
     }
     if (activeTableInfo.table === 'REN_LUYEN') {
-      if (Number(formState.soDoiVienHoanThanhRLDV) > Number(formState.tongDoiVienDangKyRLDV)) {
+      if (Number(normalizedForm.soDoiVienHoanThanhRLDV) > Number(normalizedForm.tongDoiVienDangKyRLDV)) {
         onNotify('error', 'Số đội viên hoàn thành RLĐV không được lớn hơn số đăng ký.');
         return;
       }
-      if (Number(formState.soNhiDongHoanThanhDuBi) > Number(formState.tongNhiDongDangKyDuBi)) {
+      if (Number(normalizedForm.soNhiDongHoanThanhDuBi) > Number(normalizedForm.tongNhiDongDangKyDuBi)) {
         onNotify('error', 'Số nhi đồng hoàn thành Dự bị không được lớn hơn số đăng ký.');
         return;
       }
     }
-    if (activeTableInfo.table === 'HO_TRO' && Number(formState.soThieuNhiDuocHoTro) > Number(formState.tongThieuNhiKhoKhanCanHoTro)) {
+    if (activeTableInfo.table === 'HO_TRO' && Number(normalizedForm.soThieuNhiDuocHoTro) > Number(normalizedForm.tongThieuNhiKhoKhanCanHoTro)) {
       onNotify('error', 'Số thiếu nhi được hỗ trợ không được lớn hơn số cần hỗ trợ.');
       return;
     }
     if (activeTableInfo.table === 'THAM_GIA_SAN_CHOI') {
-      const code = String(formState.maHocSinhAnDanh || '').trim();
+      const code = String(normalizedForm.maHocSinhAnDanh || '').trim();
       if (!code || code.includes(' ')) {
         onNotify('error', 'Mã học sinh ẩn danh không được để trống và không chứa khoảng trắng (ví dụ: HS-A105).');
         return;
       }
     }
     if (activeTableInfo.table === 'HOAT_DONG') {
-      if (!String(formState.tenHoatDong || '').trim()) {
+      if (!String(normalizedForm.tenHoatDong || '').trim()) {
         onNotify('error', 'Tên hoạt động là trường bắt buộc.');
         return;
       }
-      if (Boolean(formState.coMinhChung)) {
-        const url = String(formState.linkMinhChung || '').trim();
+      if (Boolean(normalizedForm.coMinhChung)) {
+        const url = String(normalizedForm.linkMinhChung || '').trim();
         if (!/^https?:\/\/\S+$/i.test(url)) {
           onNotify('error', 'Khi bật cờ có minh chứng, bắt buộc nhập đường dẫn http:// hoặc https:// hợp lệ.');
           return;
@@ -337,26 +479,26 @@ export function DataModulesView({
     }
     if (
       activeTableInfo.table === 'THAM_GIA' &&
-      Number(formState.soThieuNhiThamGiaDinhKy) > Number(formState.tongSoThieuNhiLienDoi)
+      Number(normalizedForm.soThieuNhiThamGiaDinhKy) > Number(normalizedForm.tongSoThieuNhiLienDoi)
     ) {
       onNotify('error', 'Số thiếu nhi tham gia định kỳ không được lớn hơn tổng số thiếu nhi Liên đội.');
       return;
     }
     if (
       activeTableInfo.table === 'QUYEN_TRE_EM' &&
-      Number(formState.soKienNghiDaGiaiQuyet) > Number(formState.soKienNghiTiepNhan)
+      Number(normalizedForm.soKienNghiDaGiaiQuyet) > Number(normalizedForm.soKienNghiTiepNhan)
     ) {
       onNotify('error', 'Số kiến nghị đã giải quyết không được lớn hơn số kiến nghị tiếp nhận.');
       return;
     }
     if (
       activeTableInfo.table === 'BAO_VE_TRE_EM' &&
-      Number(formState.soVuViecDaChuyenXuLyDungHan) > Number(formState.soVuViecCanCanThiep)
+      Number(normalizedForm.soVuViecDaChuyenXuLyDungHan) > Number(normalizedForm.soVuViecCanCanThiep)
     ) {
       onNotify('error', 'Số vụ việc đã chuyển xử lý đúng hạn không được lớn hơn số vụ việc cần can thiệp.');
       return;
     }
-    if (activeTableInfo.table === 'DOI_MOI' && !String(formState.tenMoHinh || '').trim()) {
+    if (activeTableInfo.table === 'DOI_MOI' && !String(normalizedForm.tenMoHinh || '').trim()) {
       onNotify('error', 'Tên mô hình đổi mới là trường bắt buộc.');
       return;
     }
@@ -365,7 +507,7 @@ export function DataModulesView({
       activeTableInfo.table,
       {
         ...editingRow,
-        ...formState,
+        ...normalizedForm,
         donViId: dvId,
         schoolYear: db.schoolYear,
       },
@@ -382,7 +524,8 @@ export function DataModulesView({
     const headers = Object.keys(filteredRows[0]).filter((k) => k !== 'oldValueJson');
     const rows = filteredRows.map((r) => headers.map((h) => r[h] as string | number | boolean | null));
     exportCsv(`${activeTableInfo.table}_${db.schoolYear}.csv`, headers, rows);
-    onNotify('success', `Đã xuất ${filteredRows.length} dòng từ bảng ${activeTableInfo.table}.`);
+    const displayTable = TABLE_DISPLAY_NAMES[activeTableInfo.table] || meta.title;
+    onNotify('success', `Đã xuất ${filteredRows.length} dòng từ phân hệ ${displayTable}.`);
   }
 
   function renderColumns(row: Record<string, unknown>) {
@@ -394,12 +537,17 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {String(row.tenLienDoi)}
-              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.maLienDoi)} · {String(row.capHoc)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">
+                <span className="font-mono">{String(row.maLienDoi)}</span> ·{' '}
+                {CAP_HOC_LABELS[String(row.capHoc)] || String(row.capHoc)}
+              </div>
             </td>
             <td className="px-4 py-3 text-[#475B70]">{dvName}</td>
-            <td className="px-4 py-3 text-[#475B70]">{String(row.giaoVienTPT)}</td>
+            <td className="px-4 py-3 text-[#475B70]">{String(row.giaoVienTPT || 'Chưa cập nhật')}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.tongSoThieuNhi).toLocaleString('vi-VN')}</td>
-            <td className="px-4 py-3 text-[13px] text-[#1B7A56] font-medium">{String(row.recordStatus)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#1B7A56] font-medium">
+              {RECORD_STATUS_LABELS[String(row.recordStatus)] || String(row.recordStatus)}
+            </td>
           </>
         );
       case 'DON_VI':
@@ -407,12 +555,18 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {String(row.tenDonVi)}
-              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.donViId)} · {String(row.maDonVi)}</div>
+              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.maDonVi)}</div>
             </td>
-            <td className="px-4 py-3 text-[#475B70]">{String(row.loaiDonVi)}</td>
+            <td className="px-4 py-3 text-[#475B70]">
+              {LOAI_DON_VI_LABELS[String(row.loaiDonVi)] || String(row.loaiDonVi)}
+            </td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{String(row.soLienDoiKeHoach)}</td>
-            <td className="px-4 py-3 text-[13px] text-[#475B70]">{row.sapNhapTuId ? `Từ ${String(row.sapNhapTuId)}` : '—'}</td>
-            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">{String(row.recordStatus)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">
+              {row.sapNhapTuId ? `Từ ${donViMap[String(row.sapNhapTuId)] || String(row.sapNhapTuId)}` : '—'}
+            </td>
+            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">
+              {RECORD_STATUS_LABELS[String(row.recordStatus)] || String(row.recordStatus)}
+            </td>
           </>
         );
       case 'TO_CHUC_DOI':
@@ -420,7 +574,10 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {ldName}
-              <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.toChucId)} · {String(row.kyBaoCao)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">
+                {KY_BAO_CAO_LABELS[String(row.kyBaoCao)] || String(row.kyBaoCao)} ·{' '}
+                <span className="font-mono">{String(row.toChucId)}</span>
+              </div>
             </td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.soDoiVien).toLocaleString('vi-VN')}</td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.soNhiDong).toLocaleString('vi-VN')}</td>
@@ -433,9 +590,11 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A] max-w-xs">
               <div className="truncate">{String(row.tenHoatDong)}</div>
-              <div className="text-xs text-[#576B80] mt-0.5">{ldName} · {String(row.ngayBatDau)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">{ldName} · {formatDateVN(row.ngayBatDau)}</div>
             </td>
-            <td className="px-4 py-3 text-[13px] text-[#475B70]">{String(row.nhomHoatDong)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">
+              {NHOM_HOAT_DONG_LABELS[String(row.nhomHoatDong)] || String(row.nhomHoatDong)}
+            </td>
             <td className="px-4 py-3 text-right font-mono tabular-nums">{Number(row.soLuotThamGia).toLocaleString('vi-VN')}</td>
             <td className="px-4 py-3 text-[13px]">{row.coMinhChung ? 'Có minh chứng' : 'Thiếu minh chứng'}</td>
           </>
@@ -461,8 +620,10 @@ export function DataModulesView({
               <div className="text-xs font-mono text-[#576B80] mt-0.5">{String(row.maSanChoi)}</div>
             </td>
             <td className="px-4 py-3 text-[#475B70]">{String(row.donViToChuc)}</td>
-            <td className="px-4 py-3 text-[13px] text-[#475B70]">{String(row.tuNgay)} → {String(row.denNgay)}</td>
-            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">Không lọc trùng chéo SC</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">
+              {formatDateVN(row.tuNgay)} → {formatDateVN(row.denNgay)}
+            </td>
+            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">Không lọc trùng chéo sân chơi</td>
           </>
         );
       case 'THAM_GIA_SAN_CHOI':
@@ -470,11 +631,14 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[#123B64]">
               {String(row.maHocSinhAnDanh)}
-              {row.laHocSinhChuyenTruong ? <span className="ml-1.5 text-[#B45309]">(chuyển trường)</span> : null}
+              {row.laHocSinhChuyenTruong ? <span className="ml-1.5 font-sans text-[#B45309]">(chuyển trường)</span> : null}
             </td>
-            <td className="px-4 py-3 text-[13px] text-[#12263A]">{String(row.sanChoiId)} · {String(row.vongThi)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#12263A]">
+              <div className="font-medium">{sanChoiMap[String(row.sanChoiId)] || String(row.sanChoiId)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">{String(row.vongThi)}</div>
+            </td>
             <td className="px-4 py-3 text-[13px] text-[#475B70]">{ldName}</td>
-            <td className="px-4 py-3 text-[13px] font-mono text-[#475B70]">{String(row.ngayThamGia)}</td>
+            <td className="px-4 py-3 text-[13px] font-mono text-[#475B70]">{formatDateVN(row.ngayThamGia)}</td>
           </>
         );
       case 'REN_LUYEN':
@@ -520,7 +684,10 @@ export function DataModulesView({
           <>
             <td className="px-4 py-3 font-medium text-[#12263A]">
               {ldName}
-              <div className="text-xs text-[#576B80] mt-0.5">{String(row.ngayKiemTra)} · {String(row.loaiKiemTra)}</div>
+              <div className="text-xs text-[#576B80] mt-0.5">
+                {formatDateVN(row.ngayKiemTra)} ·{' '}
+                {LOAI_KIEM_TRA_LABELS[String(row.loaiKiemTra)] || String(row.loaiKiemTra)}
+              </div>
             </td>
             <td className="px-4 py-3 text-[13px] text-[#475B70] max-w-xs truncate">{String(row.noiDungKiemTra)}</td>
             <td className="px-4 py-3 text-[13px]">{row.daKhacPhuc ? 'Đã khắc phục' : 'Đang theo dõi'}</td>
@@ -533,9 +700,13 @@ export function DataModulesView({
               <div className="truncate">{String(row.tenMoHinh)}</div>
               <div className="text-xs text-[#576B80] mt-0.5">{ldName}</div>
             </td>
-            <td className="px-4 py-3 text-[13px] text-[#475B70]">{String(row.linhVuc)}</td>
-            <td className="px-4 py-3 text-[13px]">{row.khaNangNhanRong ? 'Nhân rộng được' : 'Cơ sở'}</td>
-            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">{String(row.daDuocCongNhanCap)}</td>
+            <td className="px-4 py-3 text-[13px] text-[#475B70]">
+              {LINH_VUC_DOI_MOI_LABELS[String(row.linhVuc)] || String(row.linhVuc)}
+            </td>
+            <td className="px-4 py-3 text-[13px]">{row.khaNangNhanRong ? 'Nhân rộng được' : 'Phạm vi cơ sở'}</td>
+            <td className="px-4 py-3 text-[13px] font-medium text-[#123B64]">
+              {CAP_CONG_NHAN_LABELS[String(row.daDuocCongNhanCap)] || String(row.daDuocCongNhanCap)}
+            </td>
           </>
         );
       default:
@@ -626,7 +797,7 @@ export function DataModulesView({
           </div>
           <div className="text-[13px] text-[#123B64] flex items-center gap-1.5">
             <Info className="w-4 h-4 shrink-0 text-[#1976D2]" />
-            <span>HS-A001 tham gia 2 vòng SC-01 tính 1 lượt; tham gia thêm SC-02 tính thành 2 lượt.</span>
+            <span>01 học sinh thi 2 vòng cùng sân chơi tính 1 lượt; thi thêm sân chơi khác tính thành 2 lượt.</span>
           </div>
         </div>
       )}
@@ -841,16 +1012,22 @@ export function DataModulesView({
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-2.5 bg-[#F5F8FC] border-t border-[#DCE5F0] text-[13px] text-[#475B70] flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-[#F5F8FC] border-t border-[#DCE5F0] text-[13px] text-[#475B70] flex flex-wrap items-center justify-between gap-2">
           <span className="tabular-nums">Hiển thị {filteredRows.length} / {activeTableInfo.rows.length} bản ghi</span>
-          <span className="font-mono text-xs text-[#576B80]">Bảng Google Sheets: {activeTableInfo.table}</span>
+          <span className="text-xs text-[#576B80]">
+            Phân hệ: {TABLE_DISPLAY_NAMES[activeTableInfo.table] || meta.title} · Năm học {db.schoolYear}
+          </span>
         </div>
       </div>
 
       {/* Add / Edit Record Modal */}
       <Modal
         open={formOpen}
-        title={editingRow ? `Chỉnh sửa bản ghi (${activeTableInfo.table})` : `Thêm bản ghi mới (${activeTableInfo.table})`}
+        title={
+          editingRow
+            ? `Chỉnh sửa thông tin — ${TABLE_DISPLAY_NAMES[activeTableInfo.table] || meta.title}`
+            : `Thêm bản ghi mới — ${TABLE_DISPLAY_NAMES[activeTableInfo.table] || meta.title}`
+        }
         subtitle={meta.guide}
         onClose={() => setFormOpen(false)}
       >
@@ -867,14 +1044,14 @@ export function DataModulesView({
               onClick={() => handleSubmitForm('DRAFT')}
               className="px-4 py-2 text-[13px] font-medium text-[#123B64] bg-[#EAF3FC] hover:bg-[#D6E8FA] rounded-lg cursor-pointer"
             >
-              Lưu nháp (DRAFT)
+              Lưu nháp
             </button>
             {activeTableInfo.hasWorkflow && (
               <button
                 onClick={() => handleSubmitForm('SUBMITTED')}
                 className="px-4 py-2 text-[13px] font-medium text-white bg-[#123B64] hover:bg-[#0D2B4A] rounded-lg cursor-pointer"
               >
-                Gửi báo cáo (SUBMITTED)
+                Gửi báo cáo
               </button>
             )}
           </div>
@@ -887,7 +1064,7 @@ export function DataModulesView({
         title={revisionModal?.mode === 'UNLOCK' ? 'Mở khóa số liệu đã khóa' : 'Yêu cầu bổ sung dữ liệu'}
         subtitle={
           revisionModal?.mode === 'UNLOCK'
-            ? 'Mọi lần mở khóa đều bắt buộc nhập lý do rõ ràng (tối thiểu 10 ký tự) và lưu vĩnh viễn vào AUDIT_LOG.'
+            ? 'Mọi lần mở khóa đều bắt buộc nhập lý do rõ ràng (tối thiểu 10 ký tự) và được lưu vào Nhật ký kiểm toán hệ thống.'
             : 'Nhập nhận xét cụ thể để giáo viên Tổng phụ trách cập nhật lại số liệu.'
         }
         onClose={() => setRevisionModal(null)}
@@ -942,17 +1119,23 @@ export function DataModulesView({
   );
 }
 
-function buildDefaultForm(table: string, defaultLD: string, defaultDV: string): Record<string, string | number | boolean> {
+function buildDefaultForm(
+  table: string,
+  defaultLD: string,
+  defaultDV: string,
+  defaultSC = 'SC-01'
+): Record<string, string | number | boolean> {
   const base = { lienDoiId: defaultLD, donViId: defaultDV, kyBaoCao: 'HK1' };
+  const today = getTodayIso();
   switch (table) {
     case 'TO_CHUC_DOI':
       return { ...base, soChiDoi: 10, soChiDoiManh: 8, soLopNhiDong: 6, soDoiVien: 250, soNhiDong: 180, soDoiVienMoiKetNap: 20, coGVTPTChuyenTrach: true, gvtptDatChuanTrinhDo: true, coPhongDoi: true, coCoDoiTrongDoiDayDu: true };
     case 'HOAT_DONG':
-      return { ...base, tenHoatDong: '', nhomHoatDong: 'GIAO_DUC_TRUYEN_THONG', capToChuc: 'LIEN_DOI', ngayBatDau: '2026-12-20', ngayKetThuc: '2026-12-20', soLuotThamGia: 150, coMinhChung: true, linkMinhChung: '', moTa: '' };
+      return { ...base, tenHoatDong: '', nhomHoatDong: 'GIAO_DUC_TRUYEN_THONG', capToChuc: 'LIEN_DOI', ngayBatDau: today, ngayKetThuc: today, soLuotThamGia: 150, coMinhChung: true, linkMinhChung: '', moTa: '' };
     case 'THAM_GIA':
       return { ...base, soThieuNhiThamGiaDinhKy: 400, tongSoThieuNhiLienDoi: 500, soLuotSinhHoatSao: 12, soLuotSinhHoatChiDoi: 12, soThieuNhiThamGiaKyNangSong: 380 };
     case 'THAM_GIA_SAN_CHOI':
-      return { ...base, sanChoiId: 'SC-01', maHocSinhAnDanh: 'HS-M001', vongThi: 'Vòng 1', soBuoiThamGia: 1, ngayThamGia: '2026-12-20', datGiaiCap: 'KHONG', laHocSinhChuyenTruong: false };
+      return { ...base, sanChoiId: defaultSC, maHocSinhAnDanh: 'HS-M001', vongThi: 'Vòng 1', soBuoiThamGia: 1, ngayThamGia: today, datGiaiCap: 'KHONG', laHocSinhChuyenTruong: false };
     case 'REN_LUYEN':
       return { ...base, tongDoiVienDangKyRLDV: 200, soDoiVienHoanThanhRLDV: 190, tongNhiDongDangKyDuBi: 150, soNhiDongHoanThanhDuBi: 140, soChuyenHieuDuocCap: 210, soChauNgoanBacHoCapLD: 180, soChauNgoanBacHoCapTP: 2, soDoiVienTieuBieu: 15 };
     case 'HO_TRO':
@@ -962,7 +1145,7 @@ function buildDefaultForm(table: string, defaultLD: string, defaultDV: string): 
     case 'BAO_VE_TRE_EM':
       return { ...base, soChuyenDePhongChongXamHai: 1, soChuyenDeAnToanMang: 1, soChuyenDePhongChongDuoiNuoc: 1, soThieuNhiDuocTapHuanBaoVe: 400, coKenhTiepNhanAnToan: true, soVuViecCanCanThiep: 0, soVuViecDaChuyenXuLyDungHan: 0 };
     case 'KIEM_TRA':
-      return { ...base, loaiKiemTra: 'DINH_KY', ngayKiemTra: '2026-12-20', doanKiemTra: 'Hội đồng Đội TP', noiDungKiemTra: '', daKhacPhuc: true };
+      return { ...base, loaiKiemTra: 'DINH_KY', ngayKiemTra: today, doanKiemTra: 'Hội đồng Đội TP', noiDungKiemTra: '', daKhacPhuc: true };
     case 'DOI_MOI':
       return { ...base, tenMoHinh: '', linhVuc: 'CHUYEN_DOI_SO', tinhMoiSangTao: '', hieuQuaThucTien: '', khaNangNhanRong: true, daDuocCongNhanCap: 'CO_SO' };
     default:
@@ -1000,15 +1183,84 @@ function renderFormFields(
     </div>
   );
 
-  const numField = (label: string, key: string) => (
+  const numField = (label: string, key: string) => {
+    const raw = state[key];
+    const displayVal = raw === '' || raw === undefined || raw === null ? '' : String(raw);
+    return (
+      <div>
+        <label className="block text-[13px] font-medium text-[#475B70] mb-1">{label}</label>
+        <input
+          type="number"
+          min={0}
+          inputMode="numeric"
+          value={displayVal}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === '') {
+              set(key, '');
+              return;
+            }
+            const parsed = parseInt(v, 10);
+            set(key, Number.isNaN(parsed) ? '' : Math.max(0, parsed));
+          }}
+          onBlur={() => {
+            if (state[key] === '' || state[key] === undefined || state[key] === null) {
+              set(key, 0);
+            }
+          }}
+          placeholder="0"
+          className={`${inputCls} font-mono tabular-nums`}
+        />
+      </div>
+    );
+  };
+
+  const currencyField = (label: string, key: string) => {
+    const raw = state[key];
+    const displayVal =
+      raw === '' || raw === undefined || raw === null
+        ? ''
+        : Number(raw).toLocaleString('vi-VN');
+    return (
+      <div>
+        <label className="block text-[13px] font-medium text-[#475B70] mb-1">{label}</label>
+        <div className="relative">
+          <input
+            type="text"
+            inputMode="numeric"
+            value={displayVal}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '');
+              if (!digits) {
+                set(key, '');
+                return;
+              }
+              set(key, Number(digits));
+            }}
+            onBlur={() => {
+              if (state[key] === '' || state[key] === undefined || state[key] === null) {
+                set(key, 0);
+              }
+            }}
+            placeholder="0"
+            className={`${inputCls} pr-14 font-mono tabular-nums`}
+          />
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#576B80]">
+            VNĐ
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const dateField = (label: string, key: string) => (
     <div>
       <label className="block text-[13px] font-medium text-[#475B70] mb-1">{label}</label>
       <input
-        type="number"
-        min={0}
-        value={Number(state[key] ?? 0)}
-        onChange={(e) => set(key, Math.max(0, Number(e.target.value)))}
-        className={`${inputCls} font-mono tabular-nums`}
+        type="date"
+        value={String(state[key] ?? '')}
+        onChange={(e) => set(key, e.target.value)}
+        className={inputCls}
       />
     </div>
   );
@@ -1068,15 +1320,15 @@ function renderFormFields(
             <div>
               <label className="block text-[13px] font-medium text-[#475B70] mb-1">Nhóm hoạt động</label>
               <select value={String(state.nhomHoatDong)} onChange={(e) => set('nhomHoatDong', e.target.value)} className={inputCls}>
-                <option value="GIAO_DUC_TRUYEN_THONG">Giáo dục truyền thống</option>
-                <option value="HOC_TAP_SANG_TAO">Học tập sáng tạo</option>
-                <option value="KY_NANG_THE_LUC">Kỹ năng & thể lực</option>
-                <option value="TINH_NGUYEN_CONG_DONG">Tình nguyện cộng đồng</option>
-                <option value="QUOC_TE_HOI_NHAP">Hội nhập quốc tế</option>
+                {Object.entries(NHOM_HOAT_DONG_LABELS).map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </div>
             {numField('Số lượt tham gia', 'soLuotThamGia')}
-            {txtField('Ngày bắt đầu', 'ngayBatDau', 'YYYY-MM-DD')}
+            {dateField('Ngày bắt đầu', 'ngayBatDau')}
             {txtField('Link minh chứng Drive', 'linkMinhChung', 'https://drive.google.com/...')}
           </div>
           {boolField('Đã đính kèm đầy đủ minh chứng', 'coMinhChung')}
@@ -1109,7 +1361,7 @@ function renderFormFields(
             </div>
             {txtField('Mã học sinh ẩn danh *', 'maHocSinhAnDanh', 'HS-A105 (không nhập tên thật)')}
             {txtField('Vòng thi', 'vongThi', 'Vòng loại / Chung kết')}
-            {txtField('Ngày tham gia', 'ngayThamGia', 'YYYY-MM-DD')}
+            {dateField('Ngày tham gia', 'ngayThamGia')}
           </div>
           {boolField('Học sinh chuyển trường', 'laHocSinhChuyenTruong')}
         </div>
@@ -1136,7 +1388,7 @@ function renderFormFields(
             {numField('Thiếu nhi khó khăn cần hỗ trợ', 'tongThieuNhiKhoKhanCanHoTro')}
             {numField('Thiếu nhi đã được hỗ trợ', 'soThieuNhiDuocHoTro')}
             {numField('Số học bổng trao tặng', 'soHocBongTraoTang')}
-            {numField('Tổng giá trị (VNĐ)', 'tongGiaTriHoTroVND')}
+            {currencyField('Tổng giá trị hỗ trợ', 'tongGiaTriHoTroVND')}
             {numField('Số công trình măng non', 'soCongTrinhMangNon')}
             {numField('Số thiếu nhi chăm sóc sức khỏe', 'soThieuNhiDuocChamSocSucKhoe')}
           </div>
@@ -1173,7 +1425,19 @@ function renderFormFields(
       return (
         <div className="space-y-3">
           {ldField}
-          {txtField('Ngày kiểm tra', 'ngayKiemTra', 'YYYY-MM-DD')}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Hình thức kiểm tra</label>
+              <select value={String(state.loaiKiemTra || 'DINH_KY')} onChange={(e) => set('loaiKiemTra', e.target.value)} className={inputCls}>
+                {Object.entries(LOAI_KIEM_TRA_LABELS).map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {dateField('Ngày kiểm tra', 'ngayKiemTra')}
+          </div>
           {txtField('Đoàn kiểm tra', 'doanKiemTra')}
           {txtField('Nội dung kiểm tra', 'noiDungKiemTra')}
           {boolField('Đã khắc phục hạn chế sau kiểm tra', 'daKhacPhuc')}
@@ -1184,21 +1448,43 @@ function renderFormFields(
         <div className="space-y-3">
           {ldField}
           {txtField('Tên mô hình đổi mới *', 'tenMoHinh')}
-          <div>
-            <label className="block text-[13px] font-medium text-[#475B70] mb-1">Lĩnh vực</label>
-            <select value={String(state.linhVuc)} onChange={(e) => set('linhVuc', e.target.value)} className={inputCls}>
-              <option value="CHUYEN_DOI_SO">Chuyển đổi số</option>
-              <option value="PHUONG_PHAP_GIAO_DUC">Phương pháp giáo dục</option>
-              <option value="MO_HINH_SINH_HOAT">Mô hình sinh hoạt</option>
-              <option value="CHAM_SOC_BAO_VE_TE">Chăm sóc, bảo vệ trẻ em</option>
-              <option value="TRUYEN_THONG">Truyền thông</option>
-            </select>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Lĩnh vực</label>
+              <select value={String(state.linhVuc)} onChange={(e) => set('linhVuc', e.target.value)} className={inputCls}>
+                {Object.entries(LINH_VUC_DOI_MOI_LABELS).map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium text-[#475B70] mb-1">Cấp công nhận</label>
+              <select
+                value={String(state.daDuocCongNhanCap || 'CO_SO')}
+                onChange={(e) => set('daDuocCongNhanCap', e.target.value)}
+                className={inputCls}
+              >
+                {Object.entries(CAP_CONG_NHAN_LABELS)
+                  .filter(([code]) => code !== 'CHUA')
+                  .map(([code, label]) => (
+                    <option key={code} value={code}>
+                      {label}
+                    </option>
+                  ))}
+              </select>
+            </div>
           </div>
           {txtField('Hiệu quả thực tiễn', 'hieuQuaThucTien')}
           {boolField('Có khả năng nhân rộng toàn thành phố', 'khaNangNhanRong')}
         </div>
       );
     default:
-      return <div className="text-sm text-[#475B70]">Sử dụng cấu trúc danh mục chuẩn trên Google Sheets để bổ sung trực tiếp.</div>;
+      return (
+        <div className="text-sm text-[#475B70]">
+          Vui lòng quản lý danh mục đơn vị trực tiếp tại phân hệ Danh mục đơn vị &amp; Liên đội.
+        </div>
+      );
   }
 }
